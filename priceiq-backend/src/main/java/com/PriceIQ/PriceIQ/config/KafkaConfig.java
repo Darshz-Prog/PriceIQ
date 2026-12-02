@@ -55,7 +55,7 @@ public class KafkaConfig {
 
         // PEM CA certificate verification
         config.put("ssl.truststore.type", "PEM");
-config.put("ssl.truststore.certificates", getCaCertificate());
+        config.put("ssl.truststore.certificates", getCaCertificate());
 
         return config;
     }
@@ -65,14 +65,14 @@ config.put("ssl.truststore.certificates", getCaCertificate());
     public NewTopic userEventsTopic() {
 
         return TopicBuilder.name("user-events")
-                .partitions(3)
-                .replicas(1)
+                .partitions(2)
+                .replicas(2)
                 .build();
     }
 
     // Producer configuration
     @Bean
-    public ProducerFactory<String, String> producerFactory() throws Exception{
+    public ProducerFactory<String, String> producerFactory() throws Exception {
 
         Map<String, Object> config = commonKafkaConfig();
 
@@ -117,7 +117,7 @@ config.put("ssl.truststore.certificates", getCaCertificate());
     }
 
     @Bean
-    public ConcurrentKafkaListenerContainerFactory<String, String> kafkaListenerContainerFactory() throws Exception{
+    public ConcurrentKafkaListenerContainerFactory<String, String> kafkaListenerContainerFactory() throws Exception {
 
         ConcurrentKafkaListenerContainerFactory<String, String> factory = new ConcurrentKafkaListenerContainerFactory<>();
 
@@ -140,7 +140,7 @@ config.put("ssl.truststore.certificates", getCaCertificate());
         return mapper;
     }
 
-        private String getCaCertificate() throws Exception {
+    private String getCaCertificate() throws Exception {
         try (var input = new org.springframework.core.io.ClassPathResource("aiven-ca.pem")
                 .getInputStream()) {
             return new String(input.readAllBytes(),
