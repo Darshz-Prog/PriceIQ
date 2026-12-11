@@ -35,3 +35,10 @@ export function categoryTint(category) {
 export function isSoldOut(product) {
   return product?.active === false || Number(product?.stockQuantity) === 0;
 }
+
+export function plateNumber(id) {
+  const value = Number(id);
+  return Number.isFinite(value) && value > 0
+    ? `No. ${String(value).padStart(3, "0")}`
+    : "No. —";
+}

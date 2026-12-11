@@ -115,6 +115,30 @@ export function Notice({ error, success, info, children, action, onDismiss }) {
 export function Empty({ title, detail, action }) {
   return (
     <div className="empty">
+      <svg
+        className="empty-doodle"
+        viewBox="0 0 64 64"
+        role="img"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path
+          d="M18 8h20l12 12v28a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4Z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
+        <circle cx="27" cy="20" r="3" fill="currentColor" />
+        <path
+          d="M24 44l7-7 5 5 9-12"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
       <h2>{title}</h2>
       {detail && <p>{detail}</p>}
       {action}
@@ -125,6 +149,11 @@ export function Empty({ title, detail, action }) {
 export function Loading({ label = "Loading…" }) {
   return (
     <div className="loading" role="status">
+      <span className="loading-dots" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
       <p>{label}</p>
     </div>
   );
@@ -142,10 +171,10 @@ export function PageTitle({ title, description, action }) {
   );
 }
 
-export function SectionHead({ title, aside }) {
+export function SectionHead({ title, aside, id }) {
   return (
     <div className="section-head">
-      <h2>{title}</h2>
+      <h2 id={id}>{title}</h2>
       {aside}
     </div>
   );

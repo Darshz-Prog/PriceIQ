@@ -25,6 +25,7 @@ import {
   imageAlt,
   initials,
   isSoldOut,
+  plateNumber,
   primaryImage,
 } from "../lib/products";
 
@@ -176,6 +177,133 @@ function Pagination({ page, totalPages, onChange }) {
   );
 }
 
+function CatalogHero({ total, categories, brands }) {
+  return (
+    <section className="catalog-hero" aria-labelledby="catalog-hero-title">
+      <div className="hero-copy">
+        <p className="eyebrow">
+          <span className="eyebrow-dot" aria-hidden="true" />
+          The price ledger · Field edition
+        </p>
+        <h1 className="hero-title" id="catalog-hero-title">
+          Know what a <span className="highlight">fair price</span> looks like.
+        </h1>
+        <p className="hero-lede">
+          Track the things you actually buy. Watch the line move, read the history, and buy
+          when the numbers make sense — not when the banner shouts “sale”.
+        </p>
+        <div className="hero-actions">
+          <a href="#catalog-results" className="btn btn-primary">
+            Browse the catalog <span aria-hidden="true">→</span>
+          </a>
+          <Link to="/recommendations" className="btn">
+            See all picks
+          </Link>
+        </div>
+        <dl className="hero-stats">
+          <div>
+            <dt>Products</dt>
+            <dd>{total != null ? number(total) : "—"}</dd>
+          </div>
+          <div>
+            <dt>Categories</dt>
+            <dd>{categories != null ? number(categories) : "—"}</dd>
+          </div>
+          <div>
+            <dt>Brands</dt>
+            <dd>{brands != null ? number(brands) : "—"}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <aside className="hero-note" aria-label="How PriceIQ works">
+        <span className="tape" aria-hidden="true" />
+        <p className="note-kicker">Three small habits</p>
+        <ol className="note-steps">
+          <li>
+            <span>01</span> Find something worth watching.
+          </li>
+          <li>
+            <span>02</span> Read the price history, not the sticker.
+          </li>
+          <li>
+            <span>03</span> Save it, or buy when the line dips.
+          </li>
+        </ol>
+        <p className="note-sign">— the PriceIQ desk</p>
+        <svg className="doodle" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
+          <path
+            d="M58 12c-7 21-21 33-41 38"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeDasharray="4 5"
+          />
+          <path
+            d="M15 50l1-9 9 2"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </aside>
+    </section>
+  );
+}
+
+function PicksSection({ picks, loading, preview, onAdd, onSave, busyId, addedId, savedIds }) {
+  if (!loading && picks.length === 0) return null;
+
+  return (
+    <section className="picks-section" id="picks-for-you" aria-labelledby="picks-heading">
+      <div className="section-head picks-head">
+        <div>
+          <p className="eyebrow">
+            <span className="eyebrow-dot" aria-hidden="true" />
+            {preview ? "Trending right now" : "Chosen from your history"}
+          </p>
+          <h2 id="picks-heading">Top picks for you</h2>
+        </div>
+        <div className="picks-head-actions">
+          <span className="picks-badge">{preview ? "Trending" : "Personalized"}</span>
+          <Link className="text-link" to="/recommendations">
+            See all picks <span aria-hidden="true">→</span>
+          </Link>
+        </div>
+      </div>
+      <p className="picks-lede">
+        {preview
+          ? "A quick look at what people are watching. Sign in and these become yours."
+          : "Ranked from the products you have viewed, saved, and bought."}
+      </p>
+      {loading ? (
+        <div className="picks-grid" aria-hidden="true">
+          {[0, 1, 2, 3].map((index) => (
+            <div className="pick-skeleton" key={index} />
+          ))}
+        </div>
+      ) : (
+        <div className="picks-grid">
+          {picks.map((product) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+              onAdd={onAdd}
+              onSave={onSave}
+              busy={busyId === product.id}
+              added={addedId === product.id}
+              saved={savedIds.includes(Number(product.id))}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function ProductsPage({ searchMode = false, feedMode = false }) {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
@@ -203,6 +331,8 @@ export function ProductsPage({ searchMode = false, feedMode = false }) {
   const [priceDraft, setPriceDraft] = useState({ min: minPrice, max: maxPrice });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [picks, setPicks] = useState([]);
+  const [picksLoading, setPicksLoading] = useState(!searchMode && !feedMode);
 
   const filtersButtonRef = useRef(null);
   const sheetCloseRef = useRef(null);
@@ -231,6 +361,28 @@ export function ProductsPage({ searchMode = false, feedMode = false }) {
       alive = false;
     };
   }, [feedMode, user?.userId, reloadKey]);
+
+  useEffect(() => {
+    if (searchMode || feedMode) return undefined;
+    let alive = true;
+    setPicksLoading(true);
+    const request = user ? apiRoutes.feed() : apiRoutes.trendingRecommendations(8);
+    request
+      .then((response) => {
+        if (!alive) return;
+        const list = Array.isArray(response.data) ? response.data : [];
+        setPicks(list.slice(0, 4));
+      })
+      .catch(() => {
+        if (alive) setPicks([]);
+      })
+      .finally(() => {
+        if (alive) setPicksLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [searchMode, feedMode, user?.userId, reloadKey]);
 
   useEffect(() => {
     if (!user) {
@@ -490,7 +642,7 @@ export function ProductsPage({ searchMode = false, feedMode = false }) {
       ? `Results for “${keyword}”`
       : "Search"
     : feedMode
-      ? "For you"
+      ? "Top picks for you"
       : "Catalog";
   const description = searchMode
     ? keyword.trim()
@@ -498,8 +650,8 @@ export function ProductsPage({ searchMode = false, feedMode = false }) {
       : "Type a keyword in the search field above to see products."
     : feedMode
       ? user
-        ? "Ranked from your stored recommendations. Cold-start accounts fall back to trending."
-        : "Showing trending products while you are signed out. Sign in for a feed based on your activity."
+        ? "Ranked from what you have viewed, saved, and bought. New accounts start with what is trending."
+        : "Trending picks while you are signed out. Sign in and the feed follows your own activity."
       : "Browse every product. Narrow by category, brand, price, and stock.";
 
   const activeChips = [];
@@ -639,12 +791,19 @@ export function ProductsPage({ searchMode = false, feedMode = false }) {
     </div>
   );
 
+  const isPlainCatalog = !searchMode && !feedMode;
+
   return (
     <>
-      <PageTitle title={title} description={description} />
-      <p className="small muted page-note">
-        Price trends are sample data until price history is live.
-      </p>
+      {isPlainCatalog ? (
+        <CatalogHero
+          total={facets?.totalProducts ?? totalElements}
+          categories={facets?.categories?.length}
+          brands={facets?.brands?.length}
+        />
+      ) : (
+        <PageTitle title={title} description={description} />
+      )}
 
       {feedback && (
         <Notice
@@ -653,6 +812,30 @@ export function ProductsPage({ searchMode = false, feedMode = false }) {
           info={feedback.info}
           onDismiss={() => setFeedback(null)}
         />
+      )}
+
+      {isPlainCatalog && (
+        <PicksSection
+          picks={picks}
+          loading={picksLoading}
+          preview={!user}
+          onAdd={addCart}
+          onSave={saveProduct}
+          busyId={busyId}
+          addedId={addedId}
+          savedIds={savedIds}
+        />
+      )}
+
+      <p className="small muted page-note">
+        Price trends are sample data until price history is live.
+      </p>
+
+      {isPlainCatalog && (
+        <div className="section-head catalog-head">
+          <h2>The full catalog</h2>
+          <span className="small muted">Every product, filterable</span>
+        </div>
       )}
 
       {feedMode ? (
@@ -685,7 +868,7 @@ export function ProductsPage({ searchMode = false, feedMode = false }) {
             </button>
           </div>
 
-          <div className="catalog-layout">
+          <div className="catalog-layout" id="catalog-results">
             <div className="catalog-sidebar">{filters}</div>
 
             <div className="catalog-results">
@@ -990,7 +1173,14 @@ export function ProductDetailPage() {
     }));
   }
 
-  const bundleItems = product ? [product, ...fbt.slice(0, 3)] : [];
+  const bundleItems = product
+    ? [
+        product,
+        ...fbt
+          .filter((item) => Number(item.id) !== Number(product.id))
+          .slice(0, 3),
+      ]
+    : [];
   const bundleSelected = bundleItems.filter((item) => bundleSelection[item.id]);
   const bundleTotal = bundleSelected.reduce(
     (sum, item) => sum + Number(item.currentPrice || 0),
@@ -1083,6 +1273,23 @@ export function ProductDetailPage() {
   const soldOut = isSoldOut(product);
   const stock = Math.max(0, Number(product.stockQuantity) || 0);
 
+  const historyPrices = history
+    .flatMap((event) => [Number(event.oldPrice), Number(event.newPrice)])
+    .filter((value) => Number.isFinite(value));
+  const recentStart = Date.now() - 90 * 24 * 60 * 60 * 1000;
+  const recentPrices = history
+    .filter((event) => {
+      const time = event?.createdAt ? new Date(event.createdAt).getTime() : NaN;
+      return Number.isFinite(time) && time >= recentStart;
+    })
+    .flatMap((event) => [Number(event.oldPrice), Number(event.newPrice)])
+    .filter((value) => Number.isFinite(value));
+  const comparisonPrices = recentPrices.length ? recentPrices : historyPrices;
+  const lowestPrice = comparisonPrices.length ? Math.min(...comparisonPrices) : null;
+  const atLowest =
+    lowestPrice != null && Number(product.currentPrice) <= lowestPrice + 0.5;
+  const lowestLabel = recentPrices.length ? "Lowest in 90 days" : "Lowest recorded";
+
   return (
     <>
       <nav className="breadcrumb" aria-label="Breadcrumb">
@@ -1110,13 +1317,25 @@ export function ProductDetailPage() {
 
       <div className="product-layout">
         <div>
-          <div className={`gallery-main ${categoryTint(product.category)}`}>
+          <div
+            className={`gallery-main ${categoryTint(product.category)} ${
+              selectedImage ? "" : "is-plate"
+            }`}
+          >
             {selectedImage ? (
               <img src={selectedImage} alt={imageAlt(product, selectedImage)} />
             ) : (
-              <span className="media-initials" aria-hidden="true">
-                {initials(product.name)}
-              </span>
+              <>
+                <span className="plate-no plate-no-lg" aria-hidden="true">
+                  {plateNumber(product.id)}
+                </span>
+                <span className="media-initials" aria-hidden="true">
+                  {initials(product.name)}
+                </span>
+                <span className="plate-label plate-label-lg" aria-hidden="true">
+                  {product.category || "Product"}
+                </span>
+              </>
             )}
           </div>
           {images.length > 1 && (
@@ -1152,6 +1371,7 @@ export function ProductDetailPage() {
               {Number(product.basePrice) > Number(product.currentPrice) && (
                 <span className="price-old">{money(product.basePrice)}</span>
               )}
+              {atLowest && <span className="low-badge">{lowestLabel}</span>}
             </div>
             <p style={{ marginTop: 8 }}>
               {change ? (
@@ -1244,7 +1464,7 @@ export function ProductDetailPage() {
 
       {(fbt.length > 0 || fbtError) && (
         <section className="bundle-section" aria-labelledby="fbt-heading">
-          <SectionHead title="Frequently bought together" />
+          <SectionHead title="Frequently bought together" id="fbt-heading" />
           {fbtError ? (
             <Notice
               error={fbtError}
@@ -1319,7 +1539,7 @@ export function ProductDetailPage() {
 
       {(similar.length > 0 || similarError) && (
         <section className="section" aria-labelledby="similar-heading">
-          <SectionHead title="Similar products" />
+          <SectionHead title="Similar products" id="similar-heading" />
           {similarError ? (
             <Notice
               error={similarError}
@@ -1362,6 +1582,7 @@ export function ProductDetailPage() {
       <section className="section" aria-labelledby="reviews-heading">
         <SectionHead
           title="Reviews"
+          id="reviews-heading"
           aside={<span className="small muted">{reviews.length} shown</span>}
         />
         {reviewsAuth ? (

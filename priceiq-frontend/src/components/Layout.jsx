@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { apiRoutes } from "../api/client";
 import { useAuth } from "../context/AuthContext";
@@ -39,14 +39,63 @@ function useCartCount(user) {
   return count;
 }
 
+function LogoMark() {
+  return (
+    <svg
+      className="logo-mark"
+      viewBox="0 0 32 32"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect width="32" height="32" rx="7" fill="var(--ink)" />
+      <path
+        d="M11 6h8l7 7v12a2.5 2.5 0 0 1-2.5 2.5H11A2.5 2.5 0 0 1 8.5 25V8.5A2.5 2.5 0 0 1 11 6Z"
+        fill="var(--tag)"
+      />
+      <circle cx="13.6" cy="11.2" r="1.6" fill="var(--ink)" />
+      <path
+        d="M12.2 21.2l3.2-3.2 2.1 2.1 3.6-4.7"
+        fill="none"
+        stroke="var(--ink)"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function Header() {
   const { user, signOut } = useAuth();
   const [keyword, setKeyword] = useState("");
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const cartCount = useCartCount(user);
+  const searchRef = useRef(null);
   const cartLabel =
     cartCount > 0 ? `Cart, ${cartCount} ${cartCount === 1 ? "item" : "items"}` : "Cart";
+
+  useEffect(() => {
+    function onKeyDown(event) {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target;
+      const tag = target?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      if (!searchRef.current) return;
+      event.preventDefault();
+      searchRef.current.focus();
+      searchRef.current.select?.();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   function submit(event) {
     event.preventDefault();
@@ -66,8 +115,10 @@ function Header() {
   return (
     <header className="site-header">
       <div className="container header-inner">
-        <Link to="/" className="brand">
-          PriceIQ <span>Prices, tracked</span>
+        <Link to="/" className="brand" aria-label="PriceIQ home">
+          <LogoMark />
+          <span className="brand-text">PriceIQ</span>
+          <span className="tagline">Prices, tracked</span>
         </Link>
 
         <form className="header-search" onSubmit={submit} role="search">
@@ -76,11 +127,13 @@ function Header() {
           </label>
           <input
             id="header-search"
+            ref={searchRef}
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
             placeholder="Search products"
             autoComplete="off"
           />
+          <span className="search-hint" aria-hidden="true">/</span>
           <button type="submit">Search</button>
         </form>
 
@@ -89,7 +142,7 @@ function Header() {
             Catalog
           </NavLink>
           <NavLink to="/recommendations" className={({ isActive }) => `nav-link ${isActive ? "is-active" : ""}`}>
-            For you
+            Top picks
           </NavLink>
           <NavLink
             to="/cart"
@@ -148,7 +201,7 @@ function Header() {
           <button type="submit">Search</button>
         </form>
         <Link to="/" onClick={() => setOpen(false)}>Catalog</Link>
-        <Link to="/recommendations" onClick={() => setOpen(false)}>For you</Link>
+        <Link to="/recommendations" onClick={() => setOpen(false)}>Top picks</Link>
         <Link to="/cart" onClick={() => setOpen(false)} aria-label={cartLabel}>
           Cart{cartCount > 0 ? ` (${cartCount})` : ""}
         </Link>
@@ -172,20 +225,23 @@ export default function Layout() {
     <>
       <a href="#main" className="skip-link">Skip to content</a>
       <Header />
-      <main id="main">
+      <main id="main" tabIndex={-1}>
         <div className="container">
           <Outlet />
         </div>
       </main>
       <footer className="site-footer">
         <div className="container footer-inner">
-          <span>PriceIQ. Prices and recommendations for the products you follow.</span>
-          <div className="footer-links">
+          <div>
+            <span className="footer-sign">Prices, tracked with care.</span>
+            <span className="footer-made">PriceIQ · Field edition · Made by hand</span>
+          </div>
+          <nav className="footer-links" aria-label="Footer">
             <Link to="/">Catalog</Link>
-            <Link to="/recommendations">For you</Link>
+            <Link to="/recommendations">Top picks</Link>
             <Link to="/cart">Cart</Link>
             <Link to="/wishlist">Saved</Link>
-          </div>
+          </nav>
         </div>
       </footer>
     </>

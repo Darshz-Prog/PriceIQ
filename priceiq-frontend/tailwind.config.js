@@ -5,14 +5,17 @@ export default {
     extend: {
       fontFamily: {
         sans: ['"Public Sans"', "system-ui", "sans-serif"],
-        display: ['"Familjen Grotesk"', '"Public Sans"', "sans-serif"],
+        display: ['"Fraunces"', 'Georgia', "serif"],
+        mono: ['"IBM Plex Mono"', "ui-monospace", "monospace"],
       },
       colors: {
-        page: "#EDEFEC",
-        ink: "#1D2B44",
-        tag: "#F2CF3A",
-        drop: "#12775F",
-        rise: "#BE3B2D",
+        page: "#f2ecdd",
+        paper: "#fbf7ee",
+        ink: "#16213b",
+        "ink-soft": "#525c6e",
+        tag: "#f4c84a",
+        drop: "#0f6b56",
+        rise: "#b23a2b",
       },
     },
   },

@@ -8,6 +8,7 @@ import {
   imageAlt,
   initials,
   isSoldOut,
+  plateNumber,
   primaryImage,
 } from "../lib/products";
 
@@ -15,13 +16,19 @@ function ProductMedia({ product, className }) {
   const image = primaryImage(product);
   const tint = categoryTint(product.category);
   return (
-    <div className={`${className} ${tint}`}>
+    <div className={`${className} ${tint} ${image ? "" : "is-plate"}`}>
       {image ? (
         <img src={image} alt={imageAlt(product, image)} loading="lazy" />
       ) : (
-        <span className="media-initials" aria-hidden="true">
-          {initials(product.name)}
-        </span>
+        <>
+          <span className="plate-no" aria-hidden="true">{plateNumber(product.id)}</span>
+          <span className="media-initials" aria-hidden="true">
+            {initials(product.name)}
+          </span>
+          <span className="plate-label" aria-hidden="true">
+            {product.category || "Product"}
+          </span>
+        </>
       )}
     </div>
   );
