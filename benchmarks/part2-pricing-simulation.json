@@ -1,0 +1,300 @@
+{
+  "assumptions" : {
+    "restockPolicy" : "Reorder 50 units when stock <= 15 (lead time 3 days)",
+    "bounds" : "[0.7*refPrice, 1.3*refPrice], maxDailyDelta=0.15",
+    "cogsRatio" : 0.65,
+    "days" : 90,
+    "productsPerSeed" : 1000,
+    "seeds" : 30,
+    "demandModel" : "Poisson(baseDemand * (price / refPrice)^(-elasticity) * seasonality), capped by stock"
+  },
+  "regimes" : [ {
+    "elasticityMean" : 0.5,
+    "elasticityRange" : [ 0.35, 0.65 ],
+    "static" : {
+      "revenue" : {
+        "ci95High" : 1.023936823514E8,
+        "ci95Low" : 1.009209415239E8,
+        "mean" : 1.016573119377E8
+      },
+      "grossMargin" : {
+        "ci95High" : 3.58377849729E7,
+        "ci95Low" : 3.53223217886E7,
+        "mean" : 3.55800533808E7
+      },
+      "unitsSold" : {
+        "ci95High" : 392705.1878,
+        "ci95Low" : 388219.0122,
+        "mean" : 390462.1
+      },
+      "stockoutDays" : {
+        "ci95High" : 645.6985,
+        "ci95Low" : 615.5682,
+        "mean" : 630.6333
+      },
+      "sellThrough" : {
+        "ci95High" : 0.9328,
+        "ci95Low" : 0.9315,
+        "mean" : 0.9322
+      },
+      "priceVolatility" : {
+        "ci95High" : 0.0,
+        "ci95Low" : 0.0,
+        "mean" : 0.0
+      }
+    },
+    "dynamic" : {
+      "revenue" : {
+        "ci95High" : 1.019333686513E8,
+        "ci95Low" : 1.004379001927E8,
+        "mean" : 1.01185634422E8
+      },
+      "grossMargin" : {
+        "ci95High" : 3.49317419575E7,
+        "ci95Low" : 3.44084074122E7,
+        "mean" : 3.46700746848E7
+      },
+      "unitsSold" : {
+        "ci95High" : 395294.3279,
+        "ci95Low" : 390903.2721,
+        "mean" : 393098.8
+      },
+      "stockoutDays" : {
+        "ci95High" : 622.2461,
+        "ci95Low" : 597.0206,
+        "mean" : 609.6333
+      },
+      "sellThrough" : {
+        "ci95High" : 0.933,
+        "ci95Low" : 0.9319,
+        "mean" : 0.9324
+      },
+      "priceVolatility" : {
+        "ci95High" : 0.0118,
+        "ci95Low" : 0.0118,
+        "mean" : 0.0118
+      }
+    },
+    "deltaPct" : {
+      "revenuePct" : -0.46,
+      "unitsSoldPct" : 0.68,
+      "grossMarginPct" : -2.56
+    }
+  }, {
+    "elasticityMean" : 1.0,
+    "elasticityRange" : [ 0.7, 1.3 ],
+    "static" : {
+      "revenue" : {
+        "ci95High" : 1.024267197384E8,
+        "ci95Low" : 1.007545716003E8,
+        "mean" : 1.015906456693E8
+      },
+      "grossMargin" : {
+        "ci95High" : 3.58493571572E7,
+        "ci95Low" : 3.52641039797E7,
+        "mean" : 3.55567305685E7
+      },
+      "unitsSold" : {
+        "ci95High" : 393571.8806,
+        "ci95Low" : 389902.3861,
+        "mean" : 391737.1333
+      },
+      "stockoutDays" : {
+        "ci95High" : 655.6189,
+        "ci95Low" : 629.7144,
+        "mean" : 642.6667
+      },
+      "sellThrough" : {
+        "ci95High" : 0.933,
+        "ci95Low" : 0.932,
+        "mean" : 0.9325
+      },
+      "priceVolatility" : {
+        "ci95High" : 0.0,
+        "ci95Low" : 0.0,
+        "mean" : 0.0
+      }
+    },
+    "dynamic" : {
+      "revenue" : {
+        "ci95High" : 1.02602526186E8,
+        "ci95Low" : 1.009414824447E8,
+        "mean" : 1.017720043153E8
+      },
+      "grossMargin" : {
+        "ci95High" : 3.51568418444E7,
+        "ci95Low" : 3.4576337932E7,
+        "mean" : 3.48665898882E7
+      },
+      "unitsSold" : {
+        "ci95High" : 398693.0761,
+        "ci95Low" : 395023.9239,
+        "mean" : 396858.5
+      },
+      "stockoutDays" : {
+        "ci95High" : 619.9055,
+        "ci95Low" : 594.4945,
+        "mean" : 607.2
+      },
+      "sellThrough" : {
+        "ci95High" : 0.934,
+        "ci95Low" : 0.933,
+        "mean" : 0.9335
+      },
+      "priceVolatility" : {
+        "ci95High" : 0.0119,
+        "ci95Low" : 0.0118,
+        "mean" : 0.0119
+      }
+    },
+    "deltaPct" : {
+      "revenuePct" : 0.18,
+      "unitsSoldPct" : 1.31,
+      "grossMarginPct" : -1.94
+    }
+  }, {
+    "elasticityMean" : 1.5,
+    "elasticityRange" : [ 1.05, 1.95 ],
+    "static" : {
+      "revenue" : {
+        "ci95High" : 1.034079751675E8,
+        "ci95Low" : 1.015969007065E8,
+        "mean" : 1.02502437937E8
+      },
+      "grossMargin" : {
+        "ci95High" : 3.6192793246E7,
+        "ci95Low" : 3.55589205435E7,
+        "mean" : 3.58758568947E7
+      },
+      "unitsSold" : {
+        "ci95High" : 394817.565,
+        "ci95Low" : 390602.435,
+        "mean" : 392710.0
+      },
+      "stockoutDays" : {
+        "ci95High" : 650.4935,
+        "ci95Low" : 621.6398,
+        "mean" : 636.0667
+      },
+      "sellThrough" : {
+        "ci95High" : 0.9331,
+        "ci95Low" : 0.9319,
+        "mean" : 0.9325
+      },
+      "priceVolatility" : {
+        "ci95High" : 0.0,
+        "ci95Low" : 0.0,
+        "mean" : 0.0
+      }
+    },
+    "dynamic" : {
+      "revenue" : {
+        "ci95High" : 1.042113593917E8,
+        "ci95Low" : 1.023784311257E8,
+        "mean" : 1.032948952587E8
+      },
+      "grossMargin" : {
+        "ci95High" : 3.57012539074E7,
+        "ci95Low" : 3.50639977439E7,
+        "mean" : 3.53826258257E7
+      },
+      "unitsSold" : {
+        "ci95High" : 402506.1101,
+        "ci95Low" : 398286.4233,
+        "mean" : 400396.2667
+      },
+      "stockoutDays" : {
+        "ci95High" : 605.4527,
+        "ci95Low" : 575.7473,
+        "mean" : 590.6
+      },
+      "sellThrough" : {
+        "ci95High" : 0.9351,
+        "ci95Low" : 0.934,
+        "mean" : 0.9346
+      },
+      "priceVolatility" : {
+        "ci95High" : 0.0119,
+        "ci95Low" : 0.0119,
+        "mean" : 0.0119
+      }
+    },
+    "deltaPct" : {
+      "revenuePct" : 0.77,
+      "unitsSoldPct" : 1.96,
+      "grossMarginPct" : -1.37
+    }
+  }, {
+    "elasticityMean" : 2.0,
+    "elasticityRange" : [ 1.4, 2.6 ],
+    "static" : {
+      "revenue" : {
+        "ci95High" : 1.019525297719E8,
+        "ci95Low" : 1.003447771701E8,
+        "mean" : 1.01148653471E8
+      },
+      "grossMargin" : {
+        "ci95High" : 3.56833826179E7,
+        "ci95Low" : 3.51206719124E7,
+        "mean" : 3.54020272651E7
+      },
+      "unitsSold" : {
+        "ci95High" : 392235.5416,
+        "ci95Low" : 389419.525,
+        "mean" : 390827.5333
+      },
+      "stockoutDays" : {
+        "ci95High" : 653.3163,
+        "ci95Low" : 630.8837,
+        "mean" : 642.1
+      },
+      "sellThrough" : {
+        "ci95High" : 0.9328,
+        "ci95Low" : 0.9316,
+        "mean" : 0.9322
+      },
+      "priceVolatility" : {
+        "ci95High" : 0.0,
+        "ci95Low" : 0.0,
+        "mean" : 0.0
+      }
+    },
+    "dynamic" : {
+      "revenue" : {
+        "ci95High" : 1.034009196902E8,
+        "ci95Low" : 1.018037145271E8,
+        "mean" : 1.026023171087E8
+      },
+      "grossMargin" : {
+        "ci95High" : 3.54072425805E7,
+        "ci95Low" : 3.48556295564E7,
+        "mean" : 3.51314360684E7
+      },
+      "unitsSold" : {
+        "ci95High" : 402405.6846,
+        "ci95Low" : 399716.4487,
+        "mean" : 401061.0667
+      },
+      "stockoutDays" : {
+        "ci95High" : 586.0169,
+        "ci95Low" : 564.6498,
+        "mean" : 575.3333
+      },
+      "sellThrough" : {
+        "ci95High" : 0.9354,
+        "ci95Low" : 0.9346,
+        "mean" : 0.935
+      },
+      "priceVolatility" : {
+        "ci95High" : 0.012,
+        "ci95Low" : 0.0119,
+        "mean" : 0.012
+      }
+    },
+    "deltaPct" : {
+      "revenuePct" : 1.44,
+      "unitsSoldPct" : 2.62,
+      "grossMarginPct" : -0.76
+    }
+  } ]
+}

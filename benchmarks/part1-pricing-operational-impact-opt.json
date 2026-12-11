@@ -1,0 +1,365 @@
+[
+  {
+    "scenario": "B_opt_1k",
+    "k6": {
+      "rps": {
+        "median": 74.16,
+        "min": 74.1,
+        "max": 75.49
+      },
+      "err_pct": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "overall_p95": {
+        "median": 144.95,
+        "min": 142.28,
+        "max": 146.77
+      },
+      "browse_p95": {
+        "median": 153.5,
+        "min": 151.94,
+        "max": 157.71
+      },
+      "search_p95": {
+        "median": 145.91,
+        "min": 142.56,
+        "max": 150.82
+      },
+      "feed_p95": {
+        "median": 120.15,
+        "min": 116.5,
+        "max": 127.09
+      },
+      "checkout_p95": {
+        "median": 94.85,
+        "min": 89.55,
+        "max": 107.8
+      }
+    },
+    "ops": {
+      "peak_hikari_active": {
+        "median": 15.0,
+        "min": 15.0,
+        "max": 15.0
+      },
+      "peak_hikari_pending": {
+        "median": 6.0,
+        "min": 3.0,
+        "max": 6.0
+      },
+      "avg_acquire_ms": {
+        "median": 1.82,
+        "min": 1.73,
+        "max": 2.39
+      },
+      "peak_outbox_pending": {
+        "median": 26,
+        "min": 25,
+        "max": 244
+      },
+      "post_run_drain_ms": {
+        "median": 46.3,
+        "min": 38.43,
+        "max": 53.92
+      },
+      "notif_processed": {
+        "median": 1000,
+        "min": 1000,
+        "max": 1000
+      },
+      "cache_hits": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "cache_misses": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "cache_hit_rate": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "cache_invalidations": {
+        "median": 1385.0,
+        "min": 1384.0,
+        "max": 1390.0
+      }
+    },
+    "batch_runs": [
+      {
+        "mode": "optimized",
+        "requested": 1000,
+        "processed": 1000,
+        "priceChanged": 1000,
+        "durationMs": 496,
+        "productsPerSec": 2016.13,
+        "sqlWrites": 6
+      },
+      {
+        "mode": "optimized",
+        "requested": 1000,
+        "processed": 1000,
+        "priceChanged": 1000,
+        "durationMs": 280,
+        "productsPerSec": 3571.43,
+        "sqlWrites": 6
+      },
+      {
+        "mode": "optimized",
+        "requested": 1000,
+        "processed": 1000,
+        "priceChanged": 1000,
+        "durationMs": 253,
+        "productsPerSec": 3952.57,
+        "sqlWrites": 6
+      }
+    ]
+  },
+  {
+    "scenario": "B_opt_10k",
+    "k6": {
+      "rps": {
+        "median": 76.02,
+        "min": 75.34,
+        "max": 76.18
+      },
+      "err_pct": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "overall_p95": {
+        "median": 131.37,
+        "min": 127.85,
+        "max": 136.36
+      },
+      "browse_p95": {
+        "median": 140.8,
+        "min": 133.44,
+        "max": 147.58
+      },
+      "search_p95": {
+        "median": 143.47,
+        "min": 134.62,
+        "max": 156.22
+      },
+      "feed_p95": {
+        "median": 108.18,
+        "min": 100.63,
+        "max": 108.59
+      },
+      "checkout_p95": {
+        "median": 86,
+        "min": 77.3,
+        "max": 88.45
+      }
+    },
+    "ops": {
+      "peak_hikari_active": {
+        "median": 15.0,
+        "min": 15.0,
+        "max": 15.0
+      },
+      "peak_hikari_pending": {
+        "median": 3.0,
+        "min": 0.0,
+        "max": 7.0
+      },
+      "avg_acquire_ms": {
+        "median": 0.95,
+        "min": 0.85,
+        "max": 1.0
+      },
+      "peak_outbox_pending": {
+        "median": 7692,
+        "min": 7687,
+        "max": 7893
+      },
+      "post_run_drain_ms": {
+        "median": 46.57,
+        "min": 39.74,
+        "max": 52.23
+      },
+      "notif_processed": {
+        "median": 10000,
+        "min": 10000,
+        "max": 10000
+      },
+      "cache_hits": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "cache_misses": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "cache_hit_rate": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "cache_invalidations": {
+        "median": 10393.0,
+        "min": 10392.0,
+        "max": 10395.0
+      }
+    },
+    "batch_runs": [
+      {
+        "mode": "optimized",
+        "requested": 10000,
+        "processed": 10000,
+        "priceChanged": 10000,
+        "durationMs": 3157,
+        "productsPerSec": 3167.56,
+        "sqlWrites": 60
+      },
+      {
+        "mode": "optimized",
+        "requested": 10000,
+        "processed": 10000,
+        "priceChanged": 10000,
+        "durationMs": 2681,
+        "productsPerSec": 3729.95,
+        "sqlWrites": 60
+      },
+      {
+        "mode": "optimized",
+        "requested": 10000,
+        "processed": 10000,
+        "priceChanged": 10000,
+        "durationMs": 2803,
+        "productsPerSec": 3567.61,
+        "sqlWrites": 60
+      }
+    ]
+  },
+  {
+    "scenario": "B_opt_100k",
+    "k6": {
+      "rps": {
+        "median": 74.63,
+        "min": 73.3,
+        "max": 76.57
+      },
+      "err_pct": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "overall_p95": {
+        "median": 160.08,
+        "min": 129.32,
+        "max": 166.66
+      },
+      "browse_p95": {
+        "median": 176.89,
+        "min": 135.59,
+        "max": 185.69
+      },
+      "search_p95": {
+        "median": 146.09,
+        "min": 142.32,
+        "max": 160.66
+      },
+      "feed_p95": {
+        "median": 109.74,
+        "min": 93.55,
+        "max": 110.38
+      },
+      "checkout_p95": {
+        "median": 89.9,
+        "min": 83,
+        "max": 91.6
+      }
+    },
+    "ops": {
+      "peak_hikari_active": {
+        "median": 15.0,
+        "min": 15.0,
+        "max": 15.0
+      },
+      "peak_hikari_pending": {
+        "median": 4.0,
+        "min": 3.0,
+        "max": 6.0
+      },
+      "avg_acquire_ms": {
+        "median": 0.4,
+        "min": 0.35,
+        "max": 0.44
+      },
+      "peak_outbox_pending": {
+        "median": 81500,
+        "min": 68754,
+        "max": 81537
+      },
+      "post_run_drain_ms": {
+        "median": 60069.4,
+        "min": 54120.93,
+        "max": 60439.02
+      },
+      "notif_processed": {
+        "median": 57910,
+        "min": 52781,
+        "max": 63216
+      },
+      "cache_hits": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "cache_misses": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "cache_hit_rate": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "cache_invalidations": {
+        "median": 97359.0,
+        "min": 93015.0,
+        "max": 97361.0
+      }
+    },
+    "batch_runs": [
+      {
+        "mode": "optimized",
+        "requested": 100000,
+        "processed": 96970,
+        "priceChanged": 92620,
+        "durationMs": 33228,
+        "productsPerSec": 2918.32,
+        "sqlWrites": 582
+      },
+      {
+        "mode": "optimized",
+        "requested": 100000,
+        "processed": 96970,
+        "priceChanged": 96970,
+        "durationMs": 29260,
+        "productsPerSec": 3314.08,
+        "sqlWrites": 582
+      },
+      {
+        "mode": "optimized",
+        "requested": 100000,
+        "processed": 96970,
+        "priceChanged": 96970,
+        "durationMs": 28544,
+        "productsPerSec": 3397.21,
+        "sqlWrites": 582
+      }
+    ]
+  }
+]
