@@ -1,0 +1,97 @@
+{
+  "title": "PriceIQ Reliability, Cache & Search Overview",
+  "uid": "priceiq-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "API Endpoint p95 Latency (seconds)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{application=\"priceiq-backend\",uri!~\"/actuator.*\"}[5m])) by (le, uri, method))",
+          "legendFormat": "{{method}} {{uri}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Request Throughput & 5xx Error Rate",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum(rate(http_server_requests_seconds_count{application=\"priceiq-backend\"}[1m]))",
+          "legendFormat": "req/s (total)"
+        },
+        {
+          "expr": "sum(rate(http_server_requests_seconds_count{application=\"priceiq-backend\",status=~\"5..\"}[1m]))",
+          "legendFormat": "5xx/s"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Transactional Outbox Backlog & Publish Failures",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "priceiq_outbox_events{status=\"pending\"}",
+          "legendFormat": "pending"
+        },
+        {
+          "expr": "priceiq_outbox_events{status=\"failed\"}",
+          "legendFormat": "failed"
+        },
+        {
+          "expr": "sum(rate(priceiq_outbox_publish_failures_total[5m])) by (topic)",
+          "legendFormat": "failures/s ({{topic}})"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Kafka Consumer Lag (max records)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        {
+          "expr": "max(kafka_consumer_fetch_manager_records_lag_max{application=\"priceiq-backend\"}) by (client_id)",
+          "legendFormat": "{{client_id}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Redis Cache Hit / Miss Rate",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        {
+          "expr": "sum(rate(priceiq_cache_requests_total[5m])) by (cache, outcome)",
+          "legendFormat": "{{cache}} - {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Recommendation Processing & DB Pool Active Connections",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(priceiq_recommendations_duration_seconds_bucket[5m])) by (le, operation))",
+          "legendFormat": "rec p95 ({{operation}})"
+        },
+        {
+          "expr": "hikaricp_connections_active{application=\"priceiq-backend\"}",
+          "legendFormat": "db_active_connections"
+        }
+      ]
+    }
+  ]
+}
