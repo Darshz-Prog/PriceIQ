@@ -16,4 +16,6 @@ public class PaymentRequest { //! NOT COMPLETED
 
     @NotBlank
     private String transactionId;
+
+    private String idempotencyKey;
 }

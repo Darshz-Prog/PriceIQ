@@ -1,8 +1,10 @@
 package com.PriceIQ.PriceIQ.service.impl;
 
+import com.PriceIQ.PriceIQ.config.CacheProperties;
 import com.PriceIQ.PriceIQ.dto.request.EventRequest;
 import com.PriceIQ.PriceIQ.dto.request.ProductImageRequest;
 import com.PriceIQ.PriceIQ.dto.request.ProductRequest;
+import com.PriceIQ.PriceIQ.dto.response.ProductFacetsResponse;
 import com.PriceIQ.PriceIQ.dto.response.ProductImageResponse;
 import com.PriceIQ.PriceIQ.dto.response.ProductResponse;
 import com.PriceIQ.PriceIQ.entity.EventType;
@@ -13,14 +15,21 @@ import com.PriceIQ.PriceIQ.exception.ResourceNotFoundException;
 import com.PriceIQ.PriceIQ.repository.ProductRepository;
 import com.PriceIQ.PriceIQ.service.EventService;
 import com.PriceIQ.PriceIQ.service.ProductService;
+import com.PriceIQ.PriceIQ.service.RedisCacheService;
 import com.PriceIQ.PriceIQ.util.UserContextHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import com.PriceIQ.PriceIQ.specification.ProductSpecification;
 import com.PriceIQ.PriceIQ.specification.ProductSpecification.*;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -36,62 +45,145 @@ public class ProductServiceImpl implements ProductService {
         private final EventService eventService;
         private final UserContextHelper userContextHelper;
 
+        @Autowired(required = false)
+        private RedisCacheService redisCacheService;
+
+        @Autowired(required = false)
+        private CacheProperties cacheProperties;
+
+        private static final Set<String> SORTABLE_PROPERTIES = Set.of(
+                        "createdAt", "currentPrice", "basePrice", "name", "averageRating", "stockQuantity", "id");
+
         @Override
+        @org.springframework.transaction.annotation.Transactional(readOnly = true)
         public Page<ProductResponse> getAllProducts(
                         int page,
                         int size,
                         String category,
-                        String brand,
+                        List<String> brand,
                         Double minPrice,
                         Double maxPrice,
-                        String sortBy) {
-
-                Pageable pageable = PageRequest.of(
-                                page,
-                                size,
-                                Sort.by(sortBy == null ? "createdAt" : sortBy).descending());
+                        Boolean inStock,
+                        String sortBy,
+                        String sortDirection) {
 
                 Specification<Product> specification = Specification.where(
-                                ProductSpecification.hasCategory(category)).and(
-                                                ProductSpecification.hasBrand(brand))
-                                .and(
-                                                ProductSpecification.priceGreaterThanOrEqualTo(minPrice))
-                                .and(
-                                                ProductSpecification.priceLessThanOrEqualTo(maxPrice));
+                                ProductSpecification.hasCategory(category))
+                                .and(ProductSpecification.hasBrands(brand))
+                                .and(ProductSpecification.priceGreaterThanOrEqualTo(minPrice))
+                                .and(ProductSpecification.priceLessThanOrEqualTo(maxPrice))
+                                .and(ProductSpecification.inStock(inStock));
 
-                return productRepository.findAll(specification, pageable)
+                return productRepository
+                                .findAll(specification, buildPageable(page, size, sortBy, sortDirection))
                                 .map(this::mapToResponse);
         }
 
         @Override
-        public ProductResponse getProductById(Long productId) {
-                Product product = productRepository.findById(productId)
-                                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        @org.springframework.transaction.annotation.Transactional(readOnly = true)
+        public ProductFacetsResponse getFacets() {
+                List<ProductFacetsResponse.FacetValue> categories = productRepository.countByCategory()
+                                .stream()
+                                .map(row -> ProductFacetsResponse.FacetValue.builder()
+                                                .value(row.getValue())
+                                                .count(row.getTotal())
+                                                .build())
+                                .toList();
 
-                // Fire VIEW_PRODUCT event for the authenticated user
-                userContextHelper.getCurrentUserId().ifPresent(userId -> eventService.trackEvent(EventRequest.builder()
+                List<ProductFacetsResponse.FacetValue> brands = productRepository.countByBrand()
+                                .stream()
+                                .map(row -> ProductFacetsResponse.FacetValue.builder()
+                                                .value(row.getValue())
+                                                .count(row.getTotal())
+                                                .build())
+                                .toList();
+
+                ProductRepository.PriceRange range = productRepository.findCurrentPriceRange();
+                BigDecimal minPrice = range == null ? null : range.getMinPrice();
+                BigDecimal maxPrice = range == null ? null : range.getMaxPrice();
+
+                return ProductFacetsResponse.builder()
+                                .categories(categories)
+                                .brands(brands)
+                                .minPrice(minPrice)
+                                .maxPrice(maxPrice)
+                                .totalProducts(productRepository.count())
+                                .build();
+        }
+
+        @Override
+        @org.springframework.transaction.annotation.Transactional(readOnly = true)
+        public ProductResponse getProductById(Long productId) {
+                String cacheKey = "product:detail:" + productId;
+                ProductResponse response = null;
+
+                if (redisCacheService != null) {
+                        Optional<ProductResponse> cached = redisCacheService.get("product_detail", cacheKey, ProductResponse.class);
+                        if (cached.isPresent()) {
+                                response = cached.get();
+                        }
+                }
+
+                if (response == null) {
+                        Product product = productRepository.findById(productId)
+                                        .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+                        response = mapToResponse(product);
+                        if (redisCacheService != null) {
+                                long ttlSec = cacheProperties != null ? cacheProperties.getProductTtlSeconds() : 300L;
+                                double jitter = cacheProperties != null ? cacheProperties.getJitterRatio() : 0.20;
+                                redisCacheService.saveWithJitter(cacheKey, response, Duration.ofSeconds(ttlSec), jitter);
+                        }
+                }
+
+                // Fire VIEW_PRODUCT event asynchronously so non-critical telemetry does not block product reads
+                userContextHelper.getCurrentUserId().ifPresent(userId -> eventService.trackEventAsync(EventRequest.builder()
                                 .userId(userId)
                                 .productId(productId)
                                 .eventType(EventType.PRODUCT_VIEW)
                                 .build()));
 
-                log.info("PRODUCT_DEBUG: trackEvent call returned");
-                return mapToResponse(product);
+                return response;
         }
 
         @Override
-        public Page<ProductResponse> searchProducts(String keyword, int page, int size) {
-                Pageable pageable = PageRequest.of(page, size);
+        @org.springframework.transaction.annotation.Transactional(readOnly = true)
+        public Page<ProductResponse> searchProducts(
+                        String keyword,
+                        int page,
+                        int size,
+                        String category,
+                        List<String> brand,
+                        Double minPrice,
+                        Double maxPrice,
+                        Boolean inStock,
+                        String sortBy,
+                        String sortDirection) {
 
-                // Fire SEARCH event for the authenticated user
-                userContextHelper.getCurrentUserId().ifPresent(userId -> eventService.trackEvent(EventRequest.builder()
+                String trimmed = keyword == null ? "" : keyword.trim();
+
+                // Fire SEARCH event asynchronously so non-critical telemetry does not block search reads
+                userContextHelper.getCurrentUserId().ifPresent(userId -> eventService.trackEventAsync(EventRequest.builder()
                                 .userId(userId)
                                 .eventType(EventType.SEARCH)
-                                .searchKeyword(keyword)
+                                .searchKeyword(trimmed)
                                 .build()));
 
+                Specification<Product> specification = Specification.where(
+                                ProductSpecification.hasCategory(category))
+                                .and(ProductSpecification.hasBrands(brand))
+                                .and(ProductSpecification.priceGreaterThanOrEqualTo(minPrice))
+                                .and(ProductSpecification.priceLessThanOrEqualTo(maxPrice))
+                                .and(ProductSpecification.inStock(inStock));
+
+                if (!trimmed.isEmpty()) {
+                        List<String> terms = Arrays.stream(trimmed.split("\\s+"))
+                                        .filter(term -> !term.isBlank())
+                                        .toList();
+                        specification = specification.and(ProductSpecification.searchAny(terms));
+                }
+
                 return productRepository
-                                .findByNameContainingIgnoreCase(keyword, pageable)
+                                .findAll(specification, buildPageable(page, size, sortBy, sortDirection))
                                 .map(this::mapToResponse);
         }
 
@@ -142,12 +234,34 @@ public class ProductServiceImpl implements ProductService {
                 if (request.getStockQuantity() != null) product.setStockQuantity(request.getStockQuantity());
                 if (request.getActive() != null) product.setActive(request.getActive());
 
-                return mapToResponse(productRepository.save(product));
+                ProductResponse saved = mapToResponse(productRepository.save(product));
+                evictProductCache(productId);
+                return saved;
         }
 
         @Override
         public void deleteProduct(Long productId) {
                 productRepository.deleteById(productId);
+                evictProductCache(productId);
+        }
+
+        private Pageable buildPageable(int page, int size, String sortBy, String sortDirection) {
+                int safePage = Math.max(page, 0);
+                int safeSize = Math.min(Math.max(size, 1), 100);
+                String property = sortBy != null && SORTABLE_PROPERTIES.contains(sortBy)
+                                ? sortBy
+                                : "createdAt";
+                Sort.Direction direction = "asc".equalsIgnoreCase(sortDirection)
+                                ? Sort.Direction.ASC
+                                : Sort.Direction.DESC;
+                return PageRequest.of(safePage, safeSize, Sort.by(direction, property));
+        }
+
+        private void evictProductCache(Long productId) {
+                if (redisCacheService != null) {
+                        redisCacheService.delete("product:detail:" + productId);
+                        redisCacheService.deleteByPrefix("recommendations:trending:");
+                }
         }
 
         private ProductResponse mapToResponse(Product product) {

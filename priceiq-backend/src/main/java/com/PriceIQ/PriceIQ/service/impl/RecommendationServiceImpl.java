@@ -1,5 +1,6 @@
 package com.PriceIQ.PriceIQ.service.impl;
 
+import com.PriceIQ.PriceIQ.config.CacheProperties;
 import com.PriceIQ.PriceIQ.dto.response.ProductImageResponse;
 import com.PriceIQ.PriceIQ.dto.response.ProductResponse;
 import com.PriceIQ.PriceIQ.entity.Product;
@@ -12,12 +13,17 @@ import com.PriceIQ.PriceIQ.repository.ProductRepository;
 import com.PriceIQ.PriceIQ.repository.ProductStatisticRepository;
 import com.PriceIQ.PriceIQ.repository.UserRecommendationRepository;
 import com.PriceIQ.PriceIQ.service.RecommendationService;
+import com.PriceIQ.PriceIQ.service.RedisCacheService;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -69,6 +75,15 @@ public class RecommendationServiceImpl implements RecommendationService {
     private final ProductRepository            productRepository;
     private final ProductStatisticRepository   productStatisticRepository;
     private final OrderItemRepository          orderItemRepository;
+
+    @Autowired(required = false)
+    private RedisCacheService redisCacheService;
+
+    @Autowired(required = false)
+    private CacheProperties cacheProperties;
+
+    @Autowired(required = false)
+    private MeterRegistry meterRegistry;
 
     // ════════════════════════════════════════════════════════════════════════
     // 1. Personalized feed
@@ -192,6 +207,32 @@ public class RecommendationServiceImpl implements RecommendationService {
 
     @Override
     public List<ProductResponse> getTrendingProducts(int limit) {
+        Timer.Sample sample = meterRegistry != null ? Timer.start(meterRegistry) : null;
+        try {
+            String cacheKey = "recommendations:trending:" + limit;
+            if (redisCacheService != null) {
+                Optional<List<ProductResponse>> cached =
+                        redisCacheService.getList("trending", cacheKey, ProductResponse.class);
+                if (cached.isPresent()) {
+                    return cached.get();
+                }
+            }
+
+            List<ProductResponse> result = computeTrendingProducts(limit);
+            if (redisCacheService != null) {
+                long ttlSec = cacheProperties != null ? cacheProperties.getTrendingTtlSeconds() : 120L;
+                double jitter = cacheProperties != null ? cacheProperties.getJitterRatio() : 0.20;
+                redisCacheService.saveWithJitter(cacheKey, result, Duration.ofSeconds(ttlSec), jitter);
+            }
+            return result;
+        } finally {
+            if (sample != null && meterRegistry != null) {
+                sample.stop(meterRegistry.timer("priceiq.recommendations.duration", "operation", "trending"));
+            }
+        }
+    }
+
+    private List<ProductResponse> computeTrendingProducts(int limit) {
         // Load all stats and sort by trendScore in memory (table is small — one row per product)
         List<ProductStatistic> stats = productStatisticRepository.findAll();
 

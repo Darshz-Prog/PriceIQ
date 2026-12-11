@@ -27,6 +27,8 @@ public class EventRequest {
 
     private String metadata;
 
+    private String idempotencyKey;
+
     @Builder.Default
     private LocalDateTime timestamp = LocalDateTime.now();
 }

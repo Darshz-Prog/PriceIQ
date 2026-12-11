@@ -7,8 +7,5 @@ import lombok.Data;
 public class WishlistRequest {
 
     @NotNull
-    private Long userId;
-
-    @NotNull
     private Long productId;
 }

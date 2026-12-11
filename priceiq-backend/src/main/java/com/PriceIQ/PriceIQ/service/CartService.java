@@ -7,11 +7,11 @@ public interface CartService {
 
     CartResponse getCartByUserId(Long userId);
 
-    CartResponse addToCart(CartRequest request);
+    CartResponse addToCart(Long userId, CartRequest request);
 
-    CartResponse removeFromCart(Long cartItemId);
+    CartResponse removeFromCart(Long userId, Long cartItemId);
 
-    CartResponse updateQuantity(Long cartItemId, Integer quantity);
+    CartResponse updateQuantity(Long userId, Long cartItemId, Integer quantity);
 
     void clearCart(Long userId);
 }

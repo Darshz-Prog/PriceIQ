@@ -9,7 +9,7 @@ public interface WishlistService {
 
     List<WishlistResponse> getWishlistByUserId(Long userId);
 
-    WishlistResponse addToWishlist(WishlistRequest request);
+    WishlistResponse addToWishlist(Long userId, WishlistRequest request);
 
     WishlistResponse removeFromWishlist(Long userId, Long productId);
 }

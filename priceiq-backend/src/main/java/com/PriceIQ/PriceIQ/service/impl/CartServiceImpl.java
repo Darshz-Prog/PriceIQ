@@ -17,6 +17,7 @@ import com.PriceIQ.PriceIQ.repository.UserRepository;
 import com.PriceIQ.PriceIQ.service.CartService;
 import com.PriceIQ.PriceIQ.service.EventService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -115,8 +116,8 @@ public class CartServiceImpl implements CartService {
         }
 
         @Override
-        public CartResponse addToCart(CartRequest request) {
-                User user = userRepository.findById(request.getUserId())
+        public CartResponse addToCart(Long userId, CartRequest request) {
+                User user = userRepository.findById(userId)
                                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
                 Product product = productRepository.findById(request.getProductId())
@@ -173,12 +174,14 @@ public class CartServiceImpl implements CartService {
         }
 
         @Override
-        public CartResponse removeFromCart(Long cartItemId) {
+        public CartResponse removeFromCart(Long userId, Long cartItemId) {
                 CartItem cartItem = cartItemRepository.findById(cartItemId)
                                 .orElseThrow(() -> new ResourceNotFoundException("Cart item not found"));
 
                 Cart cart = cartItem.getCart();
-                Long userId = cart.getUser().getId();
+                if (cart == null || cart.getUser() == null || !cart.getUser().getId().equals(userId)) {
+                        throw new AccessDeniedException("You do not have permission to modify this cart item");
+                }
                 Long productId = cartItem.getProduct() != null ? cartItem.getProduct().getId() : null;
 
                 cartItemRepository.delete(cartItem);
@@ -202,21 +205,26 @@ public class CartServiceImpl implements CartService {
         }
 
         @Override
-        public CartResponse updateQuantity(Long cartItemId, Integer quantity) {
+        public CartResponse updateQuantity(Long userId, Long cartItemId, Integer quantity) {
                 CartItem cartItem = cartItemRepository.findById(cartItemId)
                                 .orElseThrow(() -> new ResourceNotFoundException("Cart item not found"));
 
+                Cart cart = cartItem.getCart();
+                if (cart == null || cart.getUser() == null || !cart.getUser().getId().equals(userId)) {
+                        throw new AccessDeniedException("You do not have permission to modify this cart item");
+                }
+
                 if (quantity == null || quantity <= 0) {
-                        return removeFromCart(cartItemId);
+                        return removeFromCart(userId, cartItemId);
                 }
 
                 cartItem.setQuantity(quantity);
                 cartItemRepository.save(cartItem);
                 cartItemRepository.flush();
 
-                recalculateCartTotal(cartItem.getCart());
+                recalculateCartTotal(cart);
 
-                return getCartByUserId(cartItem.getCart().getUser().getId());
+                return getCartByUserId(userId);
         }
 
         @Override

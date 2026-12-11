@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 
 public interface UserRecommendationRepository
@@ -20,6 +21,12 @@ public interface UserRecommendationRepository
     @Transactional
     @Query("DELETE FROM UserRecommendation r WHERE r.user.id = :userId")
     void deleteByUserId(@Param("userId") Long userId);
+
+    /** Wipe old recs for a batch of users in a single statement. */
+    @Modifying
+    @Transactional
+    @Query("DELETE FROM UserRecommendation r WHERE r.user.id IN :userIds")
+    void deleteByUserIdIn(@Param("userIds") Collection<Long> userIds);
 
     long countByUserId(Long userId);
 }

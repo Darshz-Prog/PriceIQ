@@ -43,8 +43,19 @@ public class Product {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal currentPrice;
 
+    @Column(precision = 12, scale = 2)
+    private BigDecimal minPrice;
+
+    @Column(precision = 12, scale = 2)
+    private BigDecimal maxPrice;
+
     @Column(nullable = false)
     private Integer stockQuantity;
+
+    @Version
+    @Column(nullable = false)
+    @Builder.Default
+    private Long version = 0L;
 
     @Column(nullable = false)
     @Builder.Default

@@ -3,6 +3,7 @@ package com.PriceIQ.PriceIQ.controller;
 import com.PriceIQ.PriceIQ.dto.request.CartRequest;
 import com.PriceIQ.PriceIQ.dto.response.CartResponse;
 import com.PriceIQ.PriceIQ.service.CartService;
+import com.PriceIQ.PriceIQ.util.UserContextHelper;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -14,11 +15,11 @@ import org.springframework.web.bind.annotation.*;
 public class CartController {
 
     private final CartService cartService;
+    private final UserContextHelper userContextHelper;
 
-    @GetMapping("/{userId}")
-    public ResponseEntity<CartResponse> getCart(
-            @PathVariable Long userId
-    ) {
+    @GetMapping
+    public ResponseEntity<CartResponse> getCart() {
+        Long userId = userContextHelper.getRequiredCurrentUserId();
         return ResponseEntity.ok(cartService.getCartByUserId(userId));
     }
 
@@ -26,14 +27,16 @@ public class CartController {
     public ResponseEntity<CartResponse> addToCart(
             @Valid @RequestBody CartRequest request
     ) {
-        return ResponseEntity.ok(cartService.addToCart(request));
+        Long userId = userContextHelper.getRequiredCurrentUserId();
+        return ResponseEntity.ok(cartService.addToCart(userId, request));
     }
 
     @DeleteMapping("/remove/{cartItemId}")
     public ResponseEntity<CartResponse> removeFromCart(
             @PathVariable Long cartItemId
     ) {
-        return ResponseEntity.ok(cartService.removeFromCart(cartItemId));
+        Long userId = userContextHelper.getRequiredCurrentUserId();
+        return ResponseEntity.ok(cartService.removeFromCart(userId, cartItemId));
     }
 
     @PutMapping("/update-quantity/{cartItemId}")
@@ -41,13 +44,13 @@ public class CartController {
             @PathVariable Long cartItemId,
             @RequestParam Integer quantity
     ) {
-        return ResponseEntity.ok(cartService.updateQuantity(cartItemId, quantity));
+        Long userId = userContextHelper.getRequiredCurrentUserId();
+        return ResponseEntity.ok(cartService.updateQuantity(userId, cartItemId, quantity));
     }
 
-    @DeleteMapping("/clear/{userId}")
-    public ResponseEntity<Void> clearCart(
-            @PathVariable Long userId
-    ) {
+    @DeleteMapping("/clear")
+    public ResponseEntity<Void> clearCart() {
+        Long userId = userContextHelper.getRequiredCurrentUserId();
         cartService.clearCart(userId);
         return ResponseEntity.noContent().build();
     }

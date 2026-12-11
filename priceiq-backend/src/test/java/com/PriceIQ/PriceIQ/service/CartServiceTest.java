@@ -80,7 +80,6 @@ class CartServiceTest {
     @Test
     void addToCart_ShouldAddItemAndRecalculateTotal() {
         CartRequest request = new CartRequest();
-        request.setUserId(1L);
         request.setProductId(10L);
         request.setQuantity(2);
 
@@ -91,7 +90,7 @@ class CartServiceTest {
         when(cartItemRepository.save(any(CartItem.class))).thenReturn(cartItem);
         when(cartItemRepository.findByCartId(20L)).thenReturn(List.of(cartItem));
 
-        CartResponse response = cartService.addToCart(request);
+        CartResponse response = cartService.addToCart(1L, request);
 
         assertNotNull(response);
         assertEquals(20L, response.getCartId());
@@ -107,7 +106,7 @@ class CartServiceTest {
         // After deletion, cart items list is empty
         when(cartItemRepository.findByCartId(20L)).thenReturn(new ArrayList<>());
 
-        CartResponse response = cartService.removeFromCart(30L);
+        CartResponse response = cartService.removeFromCart(1L, 30L);
 
         assertNotNull(response);
         assertEquals(0, BigDecimal.ZERO.compareTo(response.getTotalAmount()));
@@ -130,7 +129,7 @@ class CartServiceTest {
 
         when(cartItemRepository.findByCartId(20L)).thenReturn(List.of(updatedItem));
 
-        CartResponse response = cartService.updateQuantity(30L, 3);
+        CartResponse response = cartService.updateQuantity(1L, 30L, 3);
 
         assertNotNull(response);
         assertEquals(0, new BigDecimal("300.00").compareTo(response.getTotalAmount()));
@@ -148,7 +147,6 @@ class CartServiceTest {
                 .build();
 
         CartRequest request = new CartRequest();
-        request.setUserId(1L);
         request.setProductId(11L);
         request.setQuantity(1);
 
@@ -156,7 +154,7 @@ class CartServiceTest {
         when(productRepository.findById(11L)).thenReturn(Optional.of(inactiveProduct));
 
         assertThrows(com.PriceIQ.PriceIQ.exception.InvalidRequestException.class, () -> {
-            cartService.addToCart(request);
+            cartService.addToCart(1L, request);
         });
     }
 
@@ -171,7 +169,6 @@ class CartServiceTest {
                 .build();
 
         CartRequest request = new CartRequest();
-        request.setUserId(1L);
         request.setProductId(12L);
         request.setQuantity(1);
 
@@ -179,7 +176,7 @@ class CartServiceTest {
         when(productRepository.findById(12L)).thenReturn(Optional.of(outOfStockProduct));
 
         assertThrows(com.PriceIQ.PriceIQ.exception.InvalidRequestException.class, () -> {
-            cartService.addToCart(request);
+            cartService.addToCart(1L, request);
         });
     }
 }

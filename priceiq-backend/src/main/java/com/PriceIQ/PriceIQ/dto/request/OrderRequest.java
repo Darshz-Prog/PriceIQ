@@ -10,9 +10,6 @@ import java.util.List;
 public class OrderRequest {
 
     @NotNull
-    private Long userId;
-
-    @NotNull
     private List<OrderItemRequest> items;
 
     @NotBlank
@@ -31,4 +28,6 @@ public class OrderRequest {
     private String postalCode;
 
     private String couponCode;
+
+    private String idempotencyKey;
 }

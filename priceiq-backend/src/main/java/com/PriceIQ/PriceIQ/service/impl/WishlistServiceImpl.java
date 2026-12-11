@@ -39,9 +39,9 @@ public class WishlistServiceImpl implements WishlistService {
     }
 
     @Override
-    public WishlistResponse addToWishlist(WishlistRequest request) {
+    public WishlistResponse addToWishlist(Long userId, WishlistRequest request) {
 
-        User user = userRepository.findById(request.getUserId())
+        User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         Product product = productRepository.findById(request.getProductId())

@@ -5,7 +5,7 @@ import com.PriceIQ.PriceIQ.dto.response.PaymentResponse;
 
 public interface PaymentService { //! NOT COMPLETED
 
-    PaymentResponse processPayment(PaymentRequest request);
+    PaymentResponse processPayment(Long userId, PaymentRequest request);
 
-    PaymentResponse getPaymentById(Long paymentId);
+    PaymentResponse getPaymentById(Long userId, Long paymentId);
 }

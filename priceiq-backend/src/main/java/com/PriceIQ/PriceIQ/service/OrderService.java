@@ -7,9 +7,9 @@ import java.util.List;
 
 public interface OrderService {
 
-    OrderResponse createOrder(OrderRequest request);
+    OrderResponse createOrder(Long userId, OrderRequest request);
 
-    OrderResponse getOrderById(Long orderId);
+    OrderResponse getOrderById(Long userId, Long orderId);
 
     List<OrderResponse> getOrderHistory(Long userId);
 }

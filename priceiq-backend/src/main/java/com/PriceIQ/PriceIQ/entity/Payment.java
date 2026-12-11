@@ -27,6 +27,9 @@ public class Payment {
     @Column(nullable = false, unique = true)
     private String transactionId;
 
+    @Column(name = "idempotency_key", unique = true)
+    private String idempotencyKey;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private PaymentMethod paymentMethod;

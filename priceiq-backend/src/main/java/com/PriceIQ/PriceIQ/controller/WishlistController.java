@@ -3,6 +3,7 @@ package com.PriceIQ.PriceIQ.controller;
 import com.PriceIQ.PriceIQ.dto.request.WishlistRequest;
 import com.PriceIQ.PriceIQ.dto.response.WishlistResponse;
 import com.PriceIQ.PriceIQ.service.WishlistService;
+import com.PriceIQ.PriceIQ.util.UserContextHelper;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -16,11 +17,11 @@ import java.util.List;
 public class WishlistController {
 
     private final WishlistService wishlistService;
+    private final UserContextHelper userContextHelper;
 
-    @GetMapping("/{userId}")
-    public ResponseEntity<List<WishlistResponse>> getWishlist(
-            @PathVariable Long userId
-    ) {
+    @GetMapping
+    public ResponseEntity<List<WishlistResponse>> getWishlist() {
+        Long userId = userContextHelper.getRequiredCurrentUserId();
         return ResponseEntity.ok(wishlistService.getWishlistByUserId(userId));
     }
 
@@ -28,14 +29,15 @@ public class WishlistController {
     public ResponseEntity<WishlistResponse> addToWishlist(
             @Valid @RequestBody WishlistRequest request
     ) {
-        return ResponseEntity.ok(wishlistService.addToWishlist(request));
+        Long userId = userContextHelper.getRequiredCurrentUserId();
+        return ResponseEntity.ok(wishlistService.addToWishlist(userId, request));
     }
 
     @DeleteMapping("/remove/{productId}")
     public ResponseEntity<WishlistResponse> removeFromWishlist(
-            @RequestParam Long userId,
             @PathVariable Long productId
     ) {
+        Long userId = userContextHelper.getRequiredCurrentUserId();
         return ResponseEntity.ok(
                 wishlistService.removeFromWishlist(userId, productId)
         );

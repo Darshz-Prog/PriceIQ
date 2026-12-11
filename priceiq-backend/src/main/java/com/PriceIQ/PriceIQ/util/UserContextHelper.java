@@ -2,6 +2,7 @@ package com.PriceIQ.PriceIQ.util;
 
 import com.PriceIQ.PriceIQ.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -29,5 +30,13 @@ public class UserContextHelper {
         }
         String email = auth.getName();
         return userRepository.findByEmail(email).map(u -> u.getId());
+    }
+
+    /**
+     * Returns the ID of the currently authenticated user, or throws AccessDeniedException.
+     */
+    public Long getRequiredCurrentUserId() {
+        return getCurrentUserId()
+                .orElseThrow(() -> new AccessDeniedException("Authenticated user not found"));
     }
 }

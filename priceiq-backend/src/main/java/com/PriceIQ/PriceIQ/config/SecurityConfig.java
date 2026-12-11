@@ -5,6 +5,7 @@ import com.PriceIQ.PriceIQ.security.JwtAuthenticationEntryPoint;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -23,6 +24,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 public class SecurityConfig {
 
         private final JwtFilter jwtFilter; // ? Have A DOUBT
+        private final AuthRateLimitFilter authRateLimitFilter;
         private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
         private final org.springframework.security.core.userdetails.UserDetailsService userDetailsService;
         private final CorsConfigurationSource corsConfigurationSource;
@@ -60,7 +62,11 @@ public class SecurityConfig {
                                                         )
                                                 .permitAll()
                                                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                                                .requestMatchers(HttpMethod.POST, "/api/v1/products/**").hasRole("ADMIN")
+                                                .requestMatchers(HttpMethod.PUT, "/api/v1/products/**").hasRole("ADMIN")
+                                                .requestMatchers(HttpMethod.DELETE, "/api/v1/products/**").hasRole("ADMIN")
                                                 .anyRequest().authenticated())
+                                .addFilterBefore(authRateLimitFilter, UsernamePasswordAuthenticationFilter.class)
                                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class); // FOR JWT
 
                 return http.build();

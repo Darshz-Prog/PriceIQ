@@ -7,6 +7,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.common.TopicPartition;
 
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
@@ -17,6 +18,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.*;
+import org.springframework.kafka.listener.ContainerProperties;
+import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
+import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.util.backoff.FixedBackOff;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -27,17 +32,26 @@ public class KafkaConfig {
     @Value("${spring.kafka.bootstrap-servers}")
     private String bootstrapServers;
 
-    @Value("${spring.kafka.properties.security.protocol}")
+    @Value("${spring.kafka.properties.security.protocol:PLAINTEXT}")
     private String securityProtocol;
 
-    @Value("${spring.kafka.properties.sasl.mechanism}")
+    @Value("${spring.kafka.properties.sasl.mechanism:PLAIN}")
     private String saslMechanism;
 
-    @Value("${spring.kafka.properties.sasl.jaas.config}")
+    @Value("${spring.kafka.properties.sasl.jaas.config:}")
     private String saslJaasConfig;
 
     @Value("${KAFKA_CA_CERT_PATH:src/main/resources/aiven-ca.pem}")
     private String caCertificatePath;
+
+    @Value("${app.kafka.topic-partitions:2}")
+    private int topicPartitions;
+
+    @Value("${app.kafka.topic-replicas:1}")
+    private int topicReplicas;
+
+    @Value("${app.kafka.consumers-enabled:true}")
+    private boolean consumersEnabled = true;
 
     // Common configuration for producer and consumer
     private Map<String, Object> commonKafkaConfig() throws Exception {
@@ -48,14 +62,18 @@ public class KafkaConfig {
                 ProducerConfig.BOOTSTRAP_SERVERS_CONFIG,
                 bootstrapServers);
 
-        // SASL authentication
         config.put("security.protocol", securityProtocol);
-        config.put("sasl.mechanism", saslMechanism);
-        config.put("sasl.jaas.config", saslJaasConfig);
 
-        // PEM CA certificate verification
-        config.put("ssl.truststore.type", "PEM");
-        config.put("ssl.truststore.certificates", getCaCertificate());
+        if (securityProtocol != null && securityProtocol.contains("SASL")) {
+            config.put("sasl.mechanism", saslMechanism);
+            config.put("sasl.jaas.config", saslJaasConfig);
+        }
+
+        if (securityProtocol != null && securityProtocol.contains("SSL")) {
+            // PEM CA certificate verification
+            config.put("ssl.truststore.type", "PEM");
+            config.put("ssl.truststore.certificates", getCaCertificate());
+        }
 
         return config;
     }
@@ -63,10 +81,41 @@ public class KafkaConfig {
     // Topic configuration
     @Bean
     public NewTopic userEventsTopic() {
-
         return TopicBuilder.name("user-events")
-                .partitions(2)
-                .replicas(2)
+                .partitions(topicPartitions)
+                .replicas(topicReplicas)
+                .build();
+    }
+
+    @Bean
+    public NewTopic userEventsDlqTopic() {
+        return TopicBuilder.name("user-events-dlt")
+                .partitions(topicPartitions)
+                .replicas(topicReplicas)
+                .build();
+    }
+
+    @Bean
+    public NewTopic priceEventsTopic() {
+        return TopicBuilder.name("price-events")
+                .partitions(topicPartitions)
+                .replicas(topicReplicas)
+                .build();
+    }
+
+    @Bean
+    public NewTopic priceEventsDlqTopic() {
+        return TopicBuilder.name("price-events-dlt")
+                .partitions(topicPartitions)
+                .replicas(topicReplicas)
+                .build();
+    }
+
+    @Bean
+    public NewTopic orderEventsTopic() {
+        return TopicBuilder.name("order-events")
+                .partitions(topicPartitions)
+                .replicas(topicReplicas)
                 .build();
     }
 
@@ -87,6 +136,9 @@ public class KafkaConfig {
         config.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);
         config.put(ProducerConfig.ACKS_CONFIG, "all");
         config.put(ProducerConfig.RETRIES_CONFIG, 3);
+        config.put(ProducerConfig.MAX_BLOCK_MS_CONFIG, 3000);
+        config.put(ProducerConfig.REQUEST_TIMEOUT_MS_CONFIG, 3000);
+        config.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, 5000);
 
         return new DefaultKafkaProducerFactory<>(config);
     }
@@ -117,11 +169,54 @@ public class KafkaConfig {
     }
 
     @Bean
-    public ConcurrentKafkaListenerContainerFactory<String, String> kafkaListenerContainerFactory() throws Exception {
+    public DefaultErrorHandler kafkaErrorHandler(KafkaTemplate<String, String> kafkaTemplate) {
+        DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(
+                kafkaTemplate,
+                (record, ex) -> new TopicPartition(record.topic() + "-dlt", record.partition())
+        );
+        return new DefaultErrorHandler(recoverer, new FixedBackOff(200L, 2L));
+    }
+
+    @Bean
+    public ConcurrentKafkaListenerContainerFactory<String, String> kafkaListenerContainerFactory(
+            DefaultErrorHandler kafkaErrorHandler) throws Exception {
 
         ConcurrentKafkaListenerContainerFactory<String, String> factory = new ConcurrentKafkaListenerContainerFactory<>();
 
         factory.setConsumerFactory(consumerFactory());
+        factory.setCommonErrorHandler(kafkaErrorHandler);
+        factory.setAutoStartup(consumersEnabled);
+
+        return factory;
+    }
+
+    @Bean
+    public ConsumerFactory<String, String> batchConsumerFactory() throws Exception {
+
+        Map<String, Object> config = commonKafkaConfig();
+
+        config.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
+        config.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
+        config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        config.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
+        config.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 500);
+        config.put(ConsumerConfig.FETCH_MIN_BYTES_CONFIG, 16384);
+        config.put(ConsumerConfig.FETCH_MAX_WAIT_MS_CONFIG, 250);
+
+        return new DefaultKafkaConsumerFactory<>(config);
+    }
+
+    @Bean
+    public ConcurrentKafkaListenerContainerFactory<String, String> batchKafkaListenerContainerFactory(
+            DefaultErrorHandler kafkaErrorHandler) throws Exception {
+
+        ConcurrentKafkaListenerContainerFactory<String, String> factory = new ConcurrentKafkaListenerContainerFactory<>();
+
+        factory.setConsumerFactory(batchConsumerFactory());
+        factory.setBatchListener(true);
+        factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.BATCH);
+        factory.setCommonErrorHandler(kafkaErrorHandler);
+        factory.setAutoStartup(consumersEnabled);
 
         return factory;
     }

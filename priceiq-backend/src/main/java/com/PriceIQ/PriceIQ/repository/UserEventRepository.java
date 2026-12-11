@@ -18,4 +18,6 @@ public interface UserEventRepository extends JpaRepository<UserEvent, Long> {
     List<UserEvent> findByCreatedAtBetween(LocalDateTime start, LocalDateTime end);
 
     List<UserEvent> findByUserIdAndEventType(Long userId, EventType eventType);
+
+    boolean existsByIdempotencyKey(String idempotencyKey);
 }

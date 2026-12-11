@@ -40,6 +40,9 @@ public class UserEvent {
     @Column(columnDefinition = "TEXT")
     private String metadata;
 
+    @Column(name = "idempotency_key", unique = true)
+    private String idempotencyKey;
+
     @CreationTimestamp
     private LocalDateTime createdAt;
 }

@@ -8,9 +8,6 @@ import lombok.Data;
 public class CartRequest {
 
     @NotNull
-    private Long userId;
-    
-    @NotNull
     private Long productId;
 
     @NotNull
