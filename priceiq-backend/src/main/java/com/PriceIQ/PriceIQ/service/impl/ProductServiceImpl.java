@@ -209,7 +209,7 @@ public class ProductServiceImpl implements ProductService {
                                 .category(request.getCategory())
                                 .basePrice(request.getBasePrice())
                                 .currentPrice(request.getCurrentPrice())
-                                .active(request.getActive())
+                                .active(request.getActive() == null ? Boolean.TRUE : request.getActive())
                                 .stockQuantity(request.getStockQuantity())
                                 .build();
 
@@ -254,7 +254,13 @@ public class ProductServiceImpl implements ProductService {
                 Sort.Direction direction = "asc".equalsIgnoreCase(sortDirection)
                                 ? Sort.Direction.ASC
                                 : Sort.Direction.DESC;
-                return PageRequest.of(safePage, safeSize, Sort.by(direction, property));
+                // Tie-break on id so rows with equal sort values (for example, products
+                // seeded with the same createdAt) do not drift between pages.
+                Sort sort = Sort.by(direction, property);
+                if (!"id".equals(property)) {
+                        sort = sort.and(Sort.by(direction, "id"));
+                }
+                return PageRequest.of(safePage, safeSize, sort);
         }
 
         private void evictProductCache(Long productId) {
