@@ -40,9 +40,10 @@ function App() {
             <Route
               path="*"
               element={
-                <div className="py-20 text-center">
-                  <h1 className="text-3xl font-bold">Page not found</h1>
-                  <a href="/" className="mt-4 inline-block text-brand">
+                <div className="empty" style={{ marginTop: 40 }}>
+                  <h2>Page not found</h2>
+                  <p>The address does not match a PriceIQ page.</p>
+                  <a href="/" className="btn btn-primary" style={{ marginTop: 14 }}>
                     Back to catalog
                   </a>
                 </div>

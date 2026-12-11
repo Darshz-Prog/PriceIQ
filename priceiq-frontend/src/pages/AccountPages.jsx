@@ -1,262 +1,177 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  CheckCircle2,
-  CreditCard,
-  Heart,
-  Minus,
-  Package,
-  Plus,
-  ShoppingBag,
-  Trash2,
-  Truck,
-  UserRound,
-} from "lucide-react";
-import { apiRoutes } from "../api/client";
+import { apiRoutes, normalizeApiError, notifyCartChanged } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import {
-  Badge,
   Button,
   Empty,
   Field,
+  LinkButton,
   Loading,
   Notice,
   PageTitle,
+  Status,
+  formatDate,
+  money,
+  titleCase,
 } from "../components/UI";
 
-const money = (v) =>
-  typeof v === "number"
-    ? new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: "INR",
-        maximumFractionDigits: 0,
-      }).format(v)
-    : "—";
-
-function getStatusBadge(status) {
-  const map = {
-    PENDING: "amber",
-    CONFIRMED: "brand",
-    SHIPPED: "brand",
-    DELIVERED: "emerald",
-    CANCELLED: "rose",
-    COMPLETED: "emerald",
-    SUCCESS: "emerald",
-    FAILED: "rose",
-  };
-  return map[status] || "default";
+function feedbackFrom(error, action) {
+  return { error: normalizeApiError(error, action) };
 }
 
 export function CartPage() {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [cart, setCart] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [feedback, setFeedback] = useState(null);
 
-  async function load() {
+  async function load(showLoading = false) {
     if (!user) {
       setLoading(false);
       return;
     }
+    if (showLoading) setLoading(true);
     try {
-      setCart((await apiRoutes.cart(user.userId)).data);
-    } catch (e) {
-      setError(e.response?.data?.message || e.message);
+      const response = await apiRoutes.cart();
+      setCart(response.data);
+    } catch (error) {
+      setFeedback(feedbackFrom(error, "Loading your cart"));
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    load();
+    load(true);
   }, [user?.userId]);
 
-  async function action(fn) {
-    setError("");
-    setNotice("");
+  async function run(action, actionName) {
+    setFeedback(null);
     try {
-      await fn();
+      await action();
+      notifyCartChanged();
       await load();
-    } catch (e) {
-      setError(e.response?.data?.message || e.message || "Request failed");
+    } catch (error) {
+      setFeedback(feedbackFrom(error, actionName));
     }
   }
 
-  if (loading) return <Loading />;
-  if (!user)
+  if (loading) return <Loading label="Loading your cart…" />;
+  if (!user) {
     return (
       <Empty
-        title="Your bag is waiting"
-        detail="Sign in to view items in your shopping bag and proceed to checkout."
-        action={
-          <Link to="/login">
-            <Button>Sign in to PriceIQ</Button>
-          </Link>
-        }
+        title="Sign in to open your cart"
+        detail="Cart items belong to an account. Sign in, then add products."
+        action={<LinkButton to="/login">Sign in</LinkButton>}
       />
     );
+  }
 
   const items = cart?.items || [];
-  const totalItemCount = items.reduce((s, i) => s + (i.quantity || 0), 0);
+  const itemCount = items.reduce((sum, item) => sum + (item.quantity || 0), 0);
 
   return (
     <>
       <PageTitle
-        eyebrow="Your Bag"
-        title="Shopping Cart"
-        description={`${totalItemCount} ${totalItemCount === 1 ? "item" : "items"} in your cart ready for purchase.`}
+        title="Cart"
+        description={`${itemCount} ${itemCount === 1 ? "item" : "items"} ready to order.`}
         action={
-          items.length > 0 && (
-            <Button
-              variant="secondary"
-              onClick={() => action(() => apiRoutes.clearCart(user.userId))}
-            >
-              <Trash2 size={15} /> Clear Cart
+          items.length > 0 ? (
+            <Button variant="secondary" onClick={() => run(() => apiRoutes.clearCart(), "Clearing the cart")}>
+              Clear cart
             </Button>
-          )
+          ) : null
         }
       />
 
-      {error && <Notice error={error} />}
-      {notice && (
-        <div className="mb-4">
-          <Notice success={notice} onDismiss={() => setNotice("")} />
-        </div>
+      {feedback && (
+        <Notice error={feedback.error} success={feedback.success} info={feedback.info} onDismiss={() => setFeedback(null)} />
       )}
 
-      {!cart || items.length === 0 ? (
+      {items.length === 0 ? (
         <Empty
           title="Your cart is empty"
-          detail="Explore our catalog and find items curated for you."
-          action={
-            <Link to="/">
-              <Button>Explore Products</Button>
-            </Link>
-          }
+          detail="Add a product from the catalog to start an order."
+          action={<LinkButton to="/">Browse catalog</LinkButton>}
         />
       ) : (
-        <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
-          {/* Cart Items List */}
-          <div className="space-y-3">
+        <div className="two-col">
+          <div>
             {items.map((item) => (
-              <article
-                key={item.cartItemId}
-                className="flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card transition sm:flex-row sm:items-center justify-between"
-              >
-                <div className="flex items-center gap-4">
-                  <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-50 border border-slate-100">
-                    {item.productImage ? (
-                      <img
-                        src={item.productImage}
-                        alt={item.productName}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <ShoppingBag className="text-slate-300" size={24} />
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <Link
-                      to={`/products/${item.productId}`}
-                      className="font-semibold text-slate-800 hover:text-brand line-clamp-1 text-sm"
+              <article className="cart-row" key={item.cartItemId}>
+                <div className="row-media">
+                  {item.productImage ? (
+                    <img src={item.productImage} alt={item.productName} />
+                  ) : (
+                    <span className="fallback">No image</span>
+                  )}
+                </div>
+                <div>
+                  <Link className="row-title" to={`/products/${item.productId}`}>
+                    {item.productName || `Product #${item.productId}`}
+                  </Link>
+                  <p className="row-meta">{money(item.priceAtAddition)} each</p>
+                  <div className="qty" aria-label={`Quantity for ${item.productName}`}>
+                    <button
+                      type="button"
+                      aria-label="Decrease quantity"
+                      disabled={item.quantity <= 1}
+                      onClick={() =>
+                        run(
+                          () => apiRoutes.updateCartQuantity(item.cartItemId, item.quantity - 1),
+                          "Updating the quantity",
+                        )
+                      }
                     >
-                      {item.productName || `Product #${item.productId}`}
-                    </Link>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {money(item.priceAtAddition)} each
-                    </p>
-
-                    {/* Quantity Stepper */}
-                    <div className="mt-2.5 flex items-center gap-2">
-                      <button
-                        aria-label="Decrease quantity"
-                        disabled={item.quantity <= 1}
-                        onClick={() =>
-                          action(() =>
-                            apiRoutes.updateCartQuantity(
-                              item.cartItemId,
-                              item.quantity - 1,
-                            ),
-                          )
-                        }
-                        className="grid h-7 w-7 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-30 active:scale-95"
-                      >
-                        <Minus size={13} />
-                      </button>
-                      <span className="min-w-6 text-center text-xs font-bold text-slate-800">
-                        {item.quantity}
-                      </span>
-                      <button
-                        aria-label="Increase quantity"
-                        onClick={() =>
-                          action(() =>
-                            apiRoutes.updateCartQuantity(
-                              item.cartItemId,
-                              item.quantity + 1,
-                            ),
-                          )
-                        }
-                        className="grid h-7 w-7 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 active:scale-95"
-                      >
-                        <Plus size={13} />
-                      </button>
-                    </div>
+                      −
+                    </button>
+                    <span className="num">{item.quantity}</span>
+                    <button
+                      type="button"
+                      aria-label="Increase quantity"
+                      onClick={() =>
+                        run(
+                          () => apiRoutes.updateCartQuantity(item.cartItemId, item.quantity + 1),
+                          "Updating the quantity",
+                        )
+                      }
+                    >
+                      +
+                    </button>
                   </div>
                 </div>
-
-                <div className="flex items-center justify-between sm:flex-col sm:items-end gap-2 border-t border-slate-100 pt-3 sm:border-t-0 sm:pt-0">
-                  <span className="text-base font-bold text-ink">
-                    {money(item.totalPrice)}
-                  </span>
+                <div className="cart-side">
+                  <strong className="num">{money(item.totalPrice)}</strong>
                   <button
-                    onClick={() =>
-                      action(() => apiRoutes.removeCartItem(item.cartItemId))
-                    }
-                    className="flex items-center gap-1 text-xs text-slate-400 hover:text-rose-600 transition"
+                    type="button"
+                    className="text-link"
+                    onClick={() => run(() => apiRoutes.removeCartItem(item.cartItemId), "Removing this item")}
                   >
-                    <Trash2 size={13} /> Remove
+                    Remove
                   </button>
                 </div>
               </article>
             ))}
           </div>
 
-          {/* Summary Sidebar */}
-          <aside className="h-fit rounded-3xl border border-slate-200/80 bg-white p-6 shadow-card">
-            <h2 className="text-base font-bold text-ink">Order Summary</h2>
-            <div className="mt-5 space-y-3 text-sm text-slate-600">
-              <div className="flex justify-between">
-                <span>Subtotal ({totalItemCount} items)</span>
-                <span className="font-semibold text-slate-800">
-                  {money(cart.totalAmount)}
-                </span>
-              </div>
-              <div className="flex justify-between text-xs text-emerald-600 font-medium">
-                <span>Shipping</span>
-                <span>FREE</span>
-              </div>
+          <aside className="summary">
+            <h2>Order summary</h2>
+            <div className="meta-row" style={{ marginTop: 12 }}>
+              <span className="muted">Items</span>
+              <span className="num">{itemCount}</span>
             </div>
-
-            <div className="mt-5 flex justify-between border-t border-slate-100 pt-4">
-              <span className="font-bold text-slate-900">Total</span>
-              <span className="text-2xl font-black text-ink">
-                {money(cart.totalAmount)}
-              </span>
+            <div className="meta-row">
+              <span className="muted">Subtotal</span>
+              <span className="num">{money(cart.totalAmount)}</span>
             </div>
-
-            <Button
-              className="mt-6 w-full shadow-glow"
-              size="lg"
-              onClick={() => navigate("/checkout")}
-            >
-              Checkout <ArrowRight size={17} />
-            </Button>
-            <p className="mt-3 text-center text-xs text-slate-400">
-              Safe & secure checkout powered by PriceIQ
+            <div className="summary-total">
+              <span>Total</span>
+              <span className="num">{money(cart.totalAmount)}</span>
+            </div>
+            <LinkButton to="/checkout" className="btn-block" >Go to checkout</LinkButton>
+            <p className="small muted" style={{ marginTop: 10 }}>
+              Shipping and tax are calculated when the order is placed.
             </p>
           </aside>
         </div>
@@ -269,137 +184,100 @@ export function WishlistPage() {
   const { user } = useAuth();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [feedback, setFeedback] = useState(null);
 
-  async function load() {
+  async function load(showLoading = false) {
     if (!user) {
       setLoading(false);
       return;
     }
+    if (showLoading) setLoading(true);
     try {
-      setItems((await apiRoutes.wishlist(user.userId)).data || []);
-    } catch (e) {
-      setError(e.response?.data?.message || e.message);
+      const response = await apiRoutes.wishlist();
+      setItems(Array.isArray(response.data) ? response.data : []);
+    } catch (error) {
+      setFeedback(feedbackFrom(error, "Loading your saved products"));
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    load();
+    load(true);
   }, [user?.userId]);
 
   async function remove(productId) {
+    setFeedback(null);
     try {
-      await apiRoutes.removeWishlist(user.userId, productId);
-      setNotice("Item removed from wishlist.");
+      await apiRoutes.removeWishlist(productId);
+      setFeedback({ success: "Product removed from your saved list." });
       await load();
-    } catch (e) {
-      setError(e.response?.data?.message || e.message);
+    } catch (error) {
+      setFeedback(feedbackFrom(error, "Removing this product"));
     }
   }
 
   async function moveToCart(productId) {
+    setFeedback(null);
     try {
-      await apiRoutes.addToCart({
-        userId: user.userId,
-        productId,
-        quantity: 1,
-      });
-      await apiRoutes.removeWishlist(user.userId, productId);
-      setNotice("Moved to shopping cart!");
+      await apiRoutes.addToCart({ productId, quantity: 1 });
+      notifyCartChanged();
+      await apiRoutes.removeWishlist(productId);
+      setFeedback({ success: "Product moved to your cart." });
       await load();
-    } catch (e) {
-      setError("Could not move item to cart.");
+    } catch (error) {
+      setFeedback(feedbackFrom(error, "Moving this product to the cart"));
     }
   }
 
-  if (loading) return <Loading />;
-  if (!user)
+  if (loading) return <Loading label="Loading saved products…" />;
+  if (!user) {
     return (
       <Empty
-        title="Your wishlist is waiting"
-        detail="Sign in to view your saved products across devices."
-        action={
-          <Link to="/login">
-            <Button>Sign in to PriceIQ</Button>
-          </Link>
-        }
+        title="Sign in to see your saved products"
+        detail="Your saved list belongs to an account."
+        action={<LinkButton to="/login">Sign in</LinkButton>}
       />
     );
+  }
 
   return (
     <>
-      <PageTitle
-        eyebrow="Saved Items"
-        title="Your Wishlist"
-        description={`${items.length} ${items.length === 1 ? "product" : "products"} saved for later.`}
-      />
-
-      {error && <Notice error={error} />}
-      {notice && (
-        <div className="mb-4">
-          <Notice success={notice} onDismiss={() => setNotice("")} />
-        </div>
+      <PageTitle title="Saved" description={`${items.length} ${items.length === 1 ? "product" : "products"} saved for later.`} />
+      {feedback && (
+        <Notice error={feedback.error} success={feedback.success} info={feedback.info} onDismiss={() => setFeedback(null)} />
       )}
 
       {items.length === 0 ? (
         <Empty
-          title="No saved items yet"
-          detail="Click the heart icon on any product card to save it here."
-          action={
-            <Link to="/">
-              <Button>Discover Products</Button>
-            </Link>
-          }
+          title="Nothing saved yet"
+          detail="Use Save on a catalog row or the product page to keep an item here."
+          action={<LinkButton to="/">Browse catalog</LinkButton>}
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((it) => (
-            <article
-              key={it.wishlistId || it.productId}
-              className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card transition hover:border-slate-300 hover:shadow-hover"
-            >
-              <div className="flex gap-4">
-                <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-50 border border-slate-100">
-                  {it.productImage ? (
-                    <img
-                      src={it.productImage}
-                      alt={it.productName}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <Heart className="text-slate-300" size={24} />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <Link
-                    to={`/products/${it.productId}`}
-                    className="line-clamp-2 text-sm font-semibold text-slate-800 hover:text-brand"
-                  >
-                    {it.productName || `Product #${it.productId}`}
-                  </Link>
-                  <p className="mt-1 text-base font-bold text-ink">
-                    {money(it.currentPrice)}
-                  </p>
-                </div>
+        <div className="product-list">
+          {items.map((item) => (
+            <article className="cart-row" key={item.wishlistId || item.productId}>
+              <div className="row-media">
+                {item.productImage ? (
+                  <img src={item.productImage} alt={item.productName} />
+                ) : (
+                  <span className="fallback">No image</span>
+                )}
               </div>
-
-              <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3">
-                <Button
-                  size="sm"
-                  className="flex-1"
-                  onClick={() => moveToCart(it.productId)}
-                >
-                  <ShoppingBag size={14} /> Move to Cart
-                </Button>
-                <button
-                  onClick={() => remove(it.productId)}
-                  className="grid h-8 w-8 place-items-center rounded-xl border border-slate-200 text-slate-400 hover:border-rose-200 hover:text-rose-600"
-                  title="Remove"
-                >
-                  <Trash2 size={15} />
+              <div>
+                <Link className="row-title" to={`/products/${item.productId}`}>
+                  {item.productName || `Product #${item.productId}`}
+                </Link>
+                <p className="row-meta">{[item.brand, item.category].filter(Boolean).join(" · ") || "Saved product"}</p>
+                <p className="small muted" style={{ marginTop: 4 }}>
+                  The saved-products response does not include a price. Open the product for the current price.
+                </p>
+              </div>
+              <div className="cart-side">
+                <Button size="sm" onClick={() => moveToCart(item.productId)}>Move to cart</Button>
+                <button type="button" className="text-link" onClick={() => remove(item.productId)}>
+                  Remove
                 </button>
               </div>
             </article>
@@ -412,9 +290,10 @@ export function WishlistPage() {
 
 export function AccountPage() {
   const { user, signOut } = useAuth();
+  const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     if (!user) {
@@ -422,37 +301,33 @@ export function AccountPage() {
       return;
     }
     apiRoutes
-      .orderHistory(user.userId)
-      .then((r) => setOrders(Array.isArray(r.data) ? r.data : []))
-      .catch((e) => setError(e.response?.data?.message || e.message))
+      .orderHistory()
+      .then((response) => setOrders(Array.isArray(response.data) ? response.data : []))
+      .catch((requestError) => setError(normalizeApiError(requestError, "Loading your orders")))
       .finally(() => setLoading(false));
   }, [user?.userId]);
 
-  if (!user)
+  if (!user) {
     return (
       <Empty
         title="Sign in to view your account"
-        detail="Access your order history, profile details, and preferences."
-        action={
-          <Link to="/login">
-            <Button>Sign In</Button>
-          </Link>
-        }
+        detail="Orders and account details require a session."
+        action={<LinkButton to="/login">Sign in</LinkButton>}
       />
     );
+  }
 
   return (
     <>
       <PageTitle
-        eyebrow="My Account"
-        title={`Hello, ${user.firstName || "Shopper"}`}
-        description="Manage your profile information and track orders."
+        title={`Hello, ${user.firstName || "there"}`}
+        description="Your account details and order history."
         action={
           <Button
             variant="secondary"
             onClick={() => {
               signOut();
-              location.href = "/login";
+              navigate("/login");
             }}
           >
             Sign out
@@ -460,120 +335,61 @@ export function AccountPage() {
         }
       />
 
-      <div className="grid gap-8 lg:grid-cols-[320px_1fr]">
-        {/* Profile Card */}
-        <section className="h-fit rounded-3xl border border-slate-200/80 bg-white p-6 shadow-card">
-          <div className="grid h-16 w-16 place-items-center rounded-2xl bg-brand-50 text-2xl font-black text-brand">
+      <div className="profile-grid">
+        <section className="panel profile">
+          <div className="avatar" aria-hidden="true">
             {(user.firstName || "?")[0]}
             {(user.lastName || "")[0]}
           </div>
-          <h2 className="mt-4 text-xl font-bold text-slate-800">
-            {user.firstName} {user.lastName}
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-500">{user.email}</p>
-
-          <div className="mt-4">
-            <Badge variant={user.role === "ADMIN" ? "brand" : "default"}>
-              {user.role || "USER"}
-            </Badge>
-          </div>
-
-          <div className="mt-6 divide-y divide-slate-100 text-xs">
-            <div className="flex justify-between py-2 text-slate-500">
-              <span>Account ID</span>
-              <span className="font-mono font-semibold text-slate-800">
-                #{user.userId}
-              </span>
+          <h2>{[user.firstName, user.lastName].filter(Boolean).join(" ") || "Account"}</h2>
+          <p className="small muted" style={{ marginTop: 4 }}>{user.email}</p>
+          <div className="meta-list">
+            <div className="meta-row">
+              <dt>Account id</dt>
+              <dd className="num">#{user.userId}</dd>
             </div>
-            <div className="flex justify-between py-2 text-slate-500">
-              <span>Status</span>
-              <span className="font-semibold text-emerald-600">Active</span>
+            <div className="meta-row">
+              <dt>Role</dt>
+              <dd>{titleCase(user.role) || "User"}</dd>
             </div>
           </div>
-
-          <div className="mt-6 flex flex-col gap-2 border-t border-slate-100 pt-4">
-            <Link
-              to="/wishlist"
-              className="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <span className="flex items-center gap-2">
-                <Heart size={15} className="text-brand" /> Wishlist
-              </span>
-              <ArrowRight size={14} className="text-slate-400" />
-            </Link>
-            <Link
-              to="/cart"
-              className="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <span className="flex items-center gap-2">
-                <ShoppingBag size={15} className="text-brand" /> Cart
-              </span>
-              <ArrowRight size={14} className="text-slate-400" />
-            </Link>
+          <p className="small muted" style={{ marginTop: 12 }}>
+            Profile editing is not available. The backend has no profile update or password-change endpoint.
+          </p>
+          <div className="buy-actions">
+            <LinkButton to="/wishlist" variant="secondary">Saved products</LinkButton>
+            <LinkButton to="/cart" variant="secondary">Cart</LinkButton>
           </div>
         </section>
 
-        {/* Order History */}
         <section>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-xl font-bold text-ink">Order History</h2>
-            <span className="text-xs text-slate-400">
-              {orders.length} {orders.length === 1 ? "order" : "orders"}
-            </span>
+          <div className="section-head">
+            <h2>Orders</h2>
+            <span className="small muted">{orders.length} {orders.length === 1 ? "order" : "orders"}</span>
           </div>
-
           {error && <Notice error={error} />}
           {loading ? (
-            <Loading />
+            <Loading label="Loading orders…" />
           ) : orders.length === 0 ? (
             <Empty
-              title="No orders placed yet"
-              detail="When you purchase items, your order history will appear here."
-              action={
-                <Link to="/">
-                  <Button>Start Shopping</Button>
-                </Link>
-              }
+              title="No orders yet"
+              detail="Orders appear here after you complete checkout."
+              action={<LinkButton to="/">Browse catalog</LinkButton>}
             />
           ) : (
-            <div className="space-y-3">
-              {orders.map((o, i) => (
-                <Link
-                  to={`/orders/${o.orderId}`}
-                  key={o.orderId || i}
-                  className="flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card transition hover:border-brand-200 hover:shadow-hover sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex items-center gap-3.5">
-                    <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-slate-50 text-slate-600 border border-slate-100">
-                      <Package size={20} />
-                    </div>
-                    <div>
-                      <p className="font-bold text-slate-800 text-sm">
-                        {o.orderNumber || `Order #${o.orderId}`}
-                      </p>
-                      <p className="mt-0.5 text-xs text-slate-400">
-                        {o.createdAt
-                          ? new Date(o.createdAt).toLocaleDateString(undefined, {
-                              year: "numeric",
-                              month: "short",
-                              day: "numeric",
-                            })
-                          : "Recent"}
-                        {" · "}
-                        {o.items?.length || 0} line items
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-4 sm:text-right">
-                    <Badge variant={getStatusBadge(o.orderStatus)}>
-                      {o.orderStatus || "PENDING"}
-                    </Badge>
-                    <span className="text-base font-extrabold text-ink">
-                      {money(o.totalAmount)}
+            <div>
+              {orders.map((order) => (
+                <Link className="order-row" key={order.orderId} to={`/orders/${order.orderId}`}>
+                  <span>
+                    <strong>{order.orderNumber || `Order #${order.orderId}`}</strong>
+                    <span className="small muted" style={{ display: "block", marginTop: 3 }}>
+                      {formatDate(order.createdAt)} · {order.items?.length || 0} line items
                     </span>
-                    <ArrowRight size={16} className="text-slate-400" />
-                  </div>
+                  </span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                    <Status value={order.orderStatus} />
+                    <strong className="num">{money(order.totalAmount)}</strong>
+                  </span>
                 </Link>
               ))}
             </div>
@@ -598,7 +414,7 @@ export function CheckoutPage() {
   });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
   const [order, setOrder] = useState(null);
 
   useEffect(() => {
@@ -607,214 +423,119 @@ export function CheckoutPage() {
       return;
     }
     apiRoutes
-      .cart(user.userId)
-      .then((r) => setCart(r.data))
-      .catch((e) => setError(e.response?.data?.message || e.message))
+      .cart()
+      .then((response) => setCart(response.data))
+      .catch((requestError) => setError(normalizeApiError(requestError, "Loading your cart")))
       .finally(() => setLoading(false));
   }, [user?.userId]);
 
-  function change(e) {
-    setForm({ ...form, [e.target.name]: e.target.value });
+  function change(event) {
+    setForm({ ...form, [event.target.name]: event.target.value });
   }
 
-  async function submit(e) {
-    e.preventDefault();
-    if (!user) return;
+  async function submit(event) {
+    event.preventDefault();
     setBusy(true);
-    setError("");
+    setError(null);
     try {
-      const body = {
-        userId: user.userId,
-        items: (cart?.items || []).map((i) => ({
-          productId: i.productId,
-          quantity: i.quantity,
+      const response = await apiRoutes.createOrder({
+        items: (cart?.items || []).map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
         })),
         ...form,
-      };
-      const { data } = await apiRoutes.createOrder(body);
-      setOrder(data);
-
-      // Track purchase event for Kafka event recommendation pipeline
-      for (const item of (cart?.items || [])) {
-        apiRoutes
-          .trackEvent({
-            userId: user.userId,
-            productId: item.productId,
-            eventType: "PURCHASE",
-          })
-          .catch(() => {});
-      }
-
-      await apiRoutes.clearCart(user.userId).catch(() => {});
-    } catch (e) {
-      setError(
-        e.response?.data?.message || e.message || "Could not create order.",
-      );
+      });
+      setOrder(response.data);
+      await apiRoutes.clearCart().catch(() => {});
+      notifyCartChanged();
+    } catch (requestError) {
+      setError(normalizeApiError(requestError, "Placing your order"));
     } finally {
       setBusy(false);
     }
   }
 
-  if (loading) return <Loading />;
-  if (!user)
+  if (loading) return <Loading label="Loading checkout…" />;
+  if (!user) {
     return (
       <Empty
         title="Sign in before checkout"
-        detail="An authenticated account is required to place an order."
-        action={
-          <Link to="/login">
-            <Button>Sign In</Button>
-          </Link>
-        }
+        detail="Orders can only be placed by a signed-in account."
+        action={<LinkButton to="/login">Sign in</LinkButton>}
       />
     );
+  }
 
-  if (order)
+  if (order) {
     return (
-      <div className="mx-auto max-w-lg rounded-3xl border border-emerald-200 bg-white p-8 text-center shadow-card animate-fade-in">
-        <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-emerald-50 text-emerald-600">
-          <CheckCircle2 size={32} />
-        </div>
-        <h1 className="mt-5 text-2xl font-black text-ink">Order Placed!</h1>
-        <p className="mt-2 text-sm text-slate-500">
-          Order number{" "}
-          <span className="font-mono font-bold text-slate-800">
-            {order.orderNumber || `#${order.orderId}`}
-          </span>{" "}
-          has been confirmed.
-        </p>
-        <p className="mt-4 text-3xl font-black text-brand">
-          {money(order.totalAmount)}
-        </p>
-        <div className="mt-8 flex flex-col sm:flex-row justify-center gap-3">
-          <Button onClick={() => navigate(`/orders/${order.orderId}`)}>
-            View Order & Pay
-          </Button>
-          <Button variant="secondary" onClick={() => navigate("/")}>
-            Continue Shopping
-          </Button>
+      <div className="auth-wrap">
+        <div className="auth-card">
+          <h1>Order placed</h1>
+          <p className="lede">
+            Order {order.orderNumber || `#${order.orderId}`} was created for {money(order.totalAmount)}.
+          </p>
+          <p className="small muted" style={{ marginTop: 10 }}>
+            Keep the order number. Payment is a separate step and the backend payment service is marked unfinished.
+          </p>
+          <div className="buy-actions">
+            <Button onClick={() => navigate(`/orders/${order.orderId}`)}>View order</Button>
+            <Button variant="secondary" onClick={() => navigate("/")}>Continue shopping</Button>
+          </div>
         </div>
       </div>
     );
+  }
 
   const items = cart?.items || [];
 
   return (
     <>
-      <PageTitle
-        eyebrow="Checkout"
-        title="Shipping & Delivery"
-        description="Confirm your delivery address and review order line items."
-      />
-
+      <PageTitle title="Checkout" description="Confirm the delivery address, then place the order." />
       {error && <Notice error={error} />}
 
       {items.length === 0 ? (
         <Empty
           title="Your cart is empty"
-          detail="Add products to your cart before proceeding to checkout."
-          action={
-            <Link to="/">
-              <Button>Explore Products</Button>
-            </Link>
-          }
+          detail="Add products before starting checkout."
+          action={<LinkButton to="/">Browse catalog</LinkButton>}
         />
       ) : (
-        <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
-          {/* Shipping Form */}
-          <form
-            onSubmit={submit}
-            className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-card space-y-4"
-          >
-            <h2 className="text-base font-bold text-ink">Delivery Address</h2>
-
-            <Field
-              label="Street Address"
-              name="shippingAddress"
-              required
-              value={form.shippingAddress}
-              onChange={change}
-              placeholder="e.g. 124 Park Avenue, Suite 4B"
-            />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field
-                label="City"
-                name="city"
-                required
-                value={form.city}
-                onChange={change}
-                placeholder="e.g. Mumbai"
-              />
-              <Field
-                label="State"
-                name="state"
-                required
-                value={form.state}
-                onChange={change}
-                placeholder="e.g. Maharashtra"
-              />
+        <div className="two-col">
+          <form className="panel" onSubmit={submit}>
+            <h2 style={{ fontSize: "1.15rem", fontWeight: 600 }}>Delivery address</h2>
+            <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
+              <Field label="Street address" name="shippingAddress" required value={form.shippingAddress} onChange={change} placeholder="House number, street, area" />
+              <div className="field-row">
+                <Field label="City" name="city" required value={form.city} onChange={change} />
+                <Field label="State" name="state" required value={form.state} onChange={change} />
+              </div>
+              <div className="field-row">
+                <Field label="Postal code" name="postalCode" required value={form.postalCode} onChange={change} />
+                <Field label="Country" name="country" required value={form.country} onChange={change} />
+              </div>
+              <Field label="Coupon code (optional)" name="couponCode" value={form.couponCode} onChange={change} placeholder="If you have one" />
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field
-                label="Postal Code"
-                name="postalCode"
-                required
-                value={form.postalCode}
-                onChange={change}
-                placeholder="e.g. 400001"
-              />
-              <Field
-                label="Country"
-                name="country"
-                required
-                value={form.country}
-                onChange={change}
-              />
-            </div>
-
-            <Field
-              label="Coupon Code (Optional)"
-              name="couponCode"
-              value={form.couponCode}
-              onChange={change}
-              placeholder="e.g. WELCOME10"
-            />
-
-            <div className="pt-4 border-t border-slate-100">
-              <Button
-                type="submit"
-                disabled={busy}
-                loading={busy}
-                size="lg"
-                className="w-full shadow-glow"
-              >
-                Place Order · {money(cart.totalAmount)}
-              </Button>
-            </div>
+            <Button type="submit" className="btn-block" style={{ marginTop: 16 }} disabled={busy}>
+              {busy ? "Placing order…" : `Place order for ${money(cart.totalAmount)}`}
+            </Button>
           </form>
 
-          {/* Cart Preview */}
-          <aside className="h-fit rounded-3xl border border-slate-200/80 bg-white p-6 shadow-card space-y-4">
-            <h2 className="text-base font-bold text-ink">Items in Order</h2>
-            <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
-              {items.map((i) => (
-                <div key={i.cartItemId} className="flex justify-between py-3 text-xs">
-                  <div>
-                    <p className="font-semibold text-slate-800 line-clamp-1">
-                      {i.productName}
-                    </p>
-                    <p className="text-slate-400 mt-0.5">Qty: {i.quantity}</p>
-                  </div>
-                  <span className="font-bold text-slate-900">{money(i.totalPrice)}</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="border-t border-slate-100 pt-4 flex justify-between font-bold text-ink">
-              <span>Total Amount</span>
-              <span className="text-xl text-brand">{money(cart.totalAmount)}</span>
+          <aside className="summary">
+            <h2>Items in this order</h2>
+            {items.map((item) => (
+              <div className="meta-row" key={item.cartItemId} style={{ marginTop: 10 }}>
+                <span>
+                  {item.productName}
+                  <span className="small muted" style={{ display: "block", marginTop: 2 }}>
+                    Quantity {item.quantity}
+                  </span>
+                </span>
+                <span className="num">{money(item.totalPrice)}</span>
+              </div>
+            ))}
+            <div className="summary-total">
+              <span>Total</span>
+              <span className="num">{money(cart.totalAmount)}</span>
             </div>
           </aside>
         </div>
@@ -827,85 +548,64 @@ export function OrderDetailPage() {
   const { id } = useParams();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     if (!id) return;
     apiRoutes
       .order(id)
-      .then((r) => setOrder(r.data))
-      .catch((e) => setError(e.response?.data?.message || e.message))
+      .then((response) => setOrder(response.data))
+      .catch((requestError) => setError(normalizeApiError(requestError, "Loading this order")))
       .finally(() => setLoading(false));
   }, [id]);
 
-  if (loading) return <Loading />;
+  if (loading) return <Loading label="Loading order…" />;
   if (error) return <Notice error={error} />;
-  if (!order) return <Empty title="Order not found" />;
+  if (!order) return <Empty title="Order not found" detail="Check the order number and try again." />;
 
   const items = order.items || [];
 
   return (
     <>
       <PageTitle
-        eyebrow="Order Details"
         title={order.orderNumber || `Order #${order.orderId}`}
-        description="Review items, delivery address, and proceed with payment."
-        action={
-          <Badge variant={getStatusBadge(order.orderStatus)}>
-            {order.orderStatus || "PENDING"}
-          </Badge>
-        }
+        description={`Placed ${formatDate(order.createdAt)}.`}
+        action={<Status value={order.orderStatus} />}
       />
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
-        {/* Order Items */}
-        <div className="space-y-4">
-          <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-card">
-            <h2 className="text-base font-bold text-ink mb-4">Ordered Items</h2>
-            <div className="divide-y divide-slate-100">
-              {items.map((it) => (
-                <div key={it.orderItemId} className="flex items-center justify-between py-3">
-                  <div>
-                    <Link
-                      to={`/products/${it.productId}`}
-                      className="text-sm font-semibold text-slate-800 hover:text-brand"
-                    >
-                      {it.productName || `Product #${it.productId}`}
-                    </Link>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      {money(it.pricePerUnit)} × {it.quantity}
-                    </p>
-                  </div>
-                  <span className="text-sm font-bold text-slate-900">
-                    {money(it.totalPrice)}
+      <div className="two-col">
+        <div>
+          <section className="panel">
+            <h2 style={{ fontSize: "1.1rem", fontWeight: 600 }}>Items</h2>
+            {items.map((item) => (
+              <div className="meta-row" key={item.orderItemId} style={{ marginTop: 12 }}>
+                <span>
+                  <Link to={`/products/${item.productId}`}>{item.productName}</Link>
+                  <span className="small muted" style={{ display: "block", marginTop: 2 }}>
+                    {money(item.pricePerUnit)} × {item.quantity}
                   </span>
-                </div>
-              ))}
+                </span>
+                <span className="num">{money(item.totalPrice)}</span>
+              </div>
+            ))}
+            <div className="summary-total">
+              <span>Order total</span>
+              <span className="num">{money(order.totalAmount)}</span>
             </div>
+          </section>
 
-            <div className="mt-4 flex justify-between border-t border-slate-100 pt-4 font-bold text-ink">
-              <span>Order Total</span>
-              <span className="text-xl text-brand">{money(order.totalAmount)}</span>
-            </div>
-          </div>
-
-          {/* Shipping Info */}
-          <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-card text-xs">
-            <h2 className="text-base font-bold text-ink mb-3">Shipping Address</h2>
-            <p className="text-slate-700 font-medium">{order.shippingAddress}</p>
-            <p className="text-slate-500 mt-1">
-              {order.city}, {order.state} - {order.postalCode}
+          <section className="panel" style={{ marginTop: 16 }}>
+            <h2 style={{ fontSize: "1.1rem", fontWeight: 600 }}>Delivery</h2>
+            <p style={{ marginTop: 10 }}>{order.shippingAddress}</p>
+            <p className="small muted" style={{ marginTop: 3 }}>
+              {[order.city, order.state, order.postalCode, order.country].filter(Boolean).join(", ")}
             </p>
             {order.trackingNumber && (
-              <p className="mt-3 text-slate-700">
-                Tracking Number:{" "}
-                <span className="font-mono font-bold text-brand">{order.trackingNumber}</span>
-              </p>
+              <p className="small" style={{ marginTop: 8 }}>Tracking number: {order.trackingNumber}</p>
             )}
-          </div>
+          </section>
         </div>
 
-        {/* Payment Form Widget */}
         <PaymentForm order={order} />
       </div>
     </>
@@ -914,88 +614,58 @@ export function OrderDetailPage() {
 
 function PaymentForm({ order }) {
   const navigate = useNavigate();
-  const [paymentMethod, setPaymentMethod] = useState("UPI");
+  const [method, setMethod] = useState("UPI");
   const [transactionId, setTransactionId] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
+
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await apiRoutes.processPayment({
+        orderId: order.orderId,
+        paymentMethod: method,
+        transactionId,
+      });
+      if (response.data?.paymentId) navigate(`/payments/${response.data.paymentId}`);
+      else setError({ title: "Payment returned no id", message: "The backend accepted the request but returned no payment id. Check the order before retrying." });
+    } catch (requestError) {
+      setError(normalizeApiError(requestError, "Processing the payment"));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
-    <section className="h-fit rounded-3xl border border-slate-200/80 bg-white p-6 shadow-card">
-      <div className="flex items-center gap-2">
-        <CreditCard size={18} className="text-brand" />
-        <h2 className="text-base font-bold text-ink">Complete Payment</h2>
-      </div>
-      <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-        Select your payment method and enter your transaction ID reference.
+    <aside className="summary">
+      <h2>Payment</h2>
+      <p className="small muted" style={{ marginTop: 6 }}>
+        The backend payment service is marked unfinished. This form calls the live endpoint, but treat the result as a test.
       </p>
-
-      {error && (
-        <div className="mt-3">
-          <Notice error={error} />
-        </div>
-      )}
-
-      <form
-        className="mt-4 space-y-4"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          setError("");
-          try {
-            const { data } = await apiRoutes.processPayment({
-              orderId: order.orderId,
-              paymentMethod,
-              transactionId,
-            });
-            if (data.paymentId) navigate(`/payments/${data.paymentId}`);
-            else setError("Payment processed without ID.");
-          } catch (e) {
-            setError(
-              e.response?.data?.message ||
-                e.message ||
-                "Payment request failed.",
-            );
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-          Payment Method
-          <select
-            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none focus:border-brand"
-            value={paymentMethod}
-            onChange={(e) => setPaymentMethod(e.target.value)}
-          >
-            {["CARD", "UPI", "NET_BANKING", "WALLET", "CASH_ON_DELIVERY"].map(
-              (v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ),
-            )}
+      {error && <Notice error={error} />}
+      <form onSubmit={submit} style={{ marginTop: 12, display: "grid", gap: 12 }}>
+        <label className="field">
+          <span>Payment method</span>
+          <select value={method} onChange={(event) => setMethod(event.target.value)}>
+            {["CARD", "UPI", "NET_BANKING", "WALLET", "CASH_ON_DELIVERY"].map((value) => (
+              <option key={value} value={value}>{titleCase(value)}</option>
+            ))}
           </select>
         </label>
-
         <Field
-          label="Transaction Reference / ID"
+          label="Transaction reference"
           required
           value={transactionId}
-          onChange={(e) => setTransactionId(e.target.value)}
-          placeholder="e.g. UPI-REF-987654"
+          onChange={(event) => setTransactionId(event.target.value)}
+          placeholder="Reference from your payment app"
         />
-
-        <Button
-          type="submit"
-          size="lg"
-          disabled={busy}
-          loading={busy}
-          className="w-full shadow-glow"
-        >
-          Pay {money(order.totalAmount)}
+        <Button type="submit" className="btn-block" disabled={busy}>
+          {busy ? "Processing…" : `Pay ${money(order.totalAmount)}`}
         </Button>
       </form>
-    </section>
+    </aside>
   );
 }
 
@@ -1003,72 +673,55 @@ export function PaymentDetailPage() {
   const { id } = useParams();
   const [payment, setPayment] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     if (!id) return;
     apiRoutes
       .payment(id)
-      .then((r) => setPayment(r.data))
-      .catch((e) => setError(e.response?.data?.message || e.message))
+      .then((response) => setPayment(response.data))
+      .catch((requestError) => setError(normalizeApiError(requestError, "Loading this payment")))
       .finally(() => setLoading(false));
   }, [id]);
 
-  if (loading) return <Loading />;
+  if (loading) return <Loading label="Loading payment…" />;
   if (error) return <Notice error={error} />;
-  if (!payment) return <Empty title="Payment receipt not found" />;
+  if (!payment) return <Empty title="Payment not found" detail="Check the payment id and try again." />;
 
   return (
     <>
       <PageTitle
-        eyebrow="Payment Receipt"
         title={`Payment #${payment.paymentId}`}
-        description="Official payment status returned by the PriceIQ transaction engine."
+        description="Receipt returned by the payment endpoint."
+        action={<Status value={payment.paymentStatus} />}
       />
-
-      <div className="mx-auto max-w-xl rounded-3xl border border-slate-200/80 bg-white p-8 shadow-card">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-5">
-          <div>
-            <span className="text-xs text-slate-400 uppercase font-bold">Status</span>
-            <div className="mt-1">
-              <Badge variant={getStatusBadge(payment.paymentStatus)}>
-                {payment.paymentStatus}
-              </Badge>
-            </div>
+      <div className="auth-wrap" style={{ marginLeft: 0 }}>
+        <div className="auth-card">
+          <div className="summary-total" style={{ marginTop: 0, borderTop: 0, paddingTop: 0 }}>
+            <span>Amount</span>
+            <span className="num">{money(payment.amount)}</span>
           </div>
-          <div className="text-right">
-            <span className="text-xs text-slate-400 uppercase font-bold">Total Amount</span>
-            <div className="text-2xl font-black text-ink">{money(payment.amount)}</div>
+          <dl className="meta-list">
+            {[
+              ["Order", `#${payment.orderId}`],
+              ["Transaction", payment.transactionId],
+              ["Method", titleCase(payment.paymentMethod)],
+              ["Gateway", payment.paymentGateway || "Internal"],
+              ["Created", formatDate(payment.createdAt, true)],
+            ].map(([label, value]) => (
+              <div className="meta-row" key={label}>
+                <dt>{label}</dt>
+                <dd>{value ?? "—"}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="small muted" style={{ marginTop: 12 }}>
+            Payment handling is marked unfinished in the backend. Do not treat this receipt as proof of a real charge.
+          </p>
+          <div className="buy-actions">
+            <LinkButton to={`/orders/${payment.orderId}`} variant="secondary">View order</LinkButton>
+            <LinkButton to="/">Back to catalog</LinkButton>
           </div>
-        </div>
-
-        <div className="mt-6 space-y-3.5 text-xs">
-          {[
-            ["Order ID", `#${payment.orderId}`],
-            ["Transaction ID", payment.transactionId],
-            ["Payment Method", payment.paymentMethod],
-            ["Gateway", payment.paymentGateway || "Internal"],
-            [
-              "Date & Time",
-              payment.createdAt
-                ? new Date(payment.createdAt).toLocaleString()
-                : "—",
-            ],
-          ].map(([k, v]) => (
-            <div key={k} className="flex justify-between border-b border-slate-50 pb-2.5">
-              <span className="text-slate-500 font-medium">{k}</span>
-              <span className="font-semibold text-slate-800">{v ?? "—"}</span>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-8 flex justify-center gap-3">
-          <Link to={`/orders/${payment.orderId}`}>
-            <Button variant="secondary">View Order</Button>
-          </Link>
-          <Link to="/">
-            <Button>Back to Catalog</Button>
-          </Link>
         </div>
       </div>
     </>
